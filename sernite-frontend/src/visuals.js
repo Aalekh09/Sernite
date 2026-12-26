@@ -1,8 +1,8 @@
 const image = (id, width = 1200) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`;
 
 export const heroImages = [
-  { src: image('photo-1568602471122-7832951cc4c5', 1000), alt: 'Smiling professional in a light studio portrait' },
-  { src: image('photo-1580489944761-15a19d654956', 1000), alt: 'Smiling professional in a light studio portrait' },
+  { src: image('photo-1551288049-bebda4e38f71', 1200), alt: 'Business analytics dashboard interface' },
+  { src: image('photo-1460925895917-afdab827c52f', 1200), alt: 'Digital product reporting dashboard' },
 ];
 
 export const serviceImages = {

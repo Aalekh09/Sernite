@@ -80,9 +80,10 @@ const ServiceList = ({ layout = 'grid' }) => {
     </div>
   );
 
-  return <div className="service-grid">{services.map((s, index) => <Link className="service-card" key={s.slug} to={`/services/${s.slug}`}>
-    <span className="service-card-visual"><img src={serviceImages[s.slug]} alt="" loading="lazy" /><span className="service-number">{String(index + 1).padStart(2, '0')}</span><span className="card-arrow" aria-hidden="true">↗</span></span>
-    <span className="service-card-copy"><strong>{s.name}</strong><span>{s.problem.split('. ')[0]}.</span></span>
+  return <div className="service-grid service-directory-grid">{services.map((s, index) => <Link className="service-card service-directory-card" key={s.slug} to={`/services/${s.slug}`}>
+    <span className="service-directory-top"><span className="service-number">{String(index + 1).padStart(2, '0')}</span><span className="service-directory-icon"><img src={serviceImages[s.slug]} alt="" loading="lazy" /></span></span>
+    <strong>{s.name}</strong><span className="service-directory-description">{s.problem}</span>
+    <span className="service-directory-link">Explore service <i aria-hidden="true">→</i></span>
   </Link>)}</div>;
 };
 const Hero = ({ title, text, to = '/contact', action = 'Contact us', eyebrow = 'Technology partner' }) => (
@@ -101,10 +102,10 @@ const HomeHero = () => {
   <section className="home-hero">
     <div className="home-hero-grid">
       <div className="home-hero-copy">
-        <p className="eyebrow"><span />Sernite / Product & engineering partner</p>
-        <h1>Build what your business needs <em>next.</em></h1>
-        <p className="hero-lead">Strategy, design and engineering in one team—turning complex challenges into clear, dependable digital products.</p>
-        <div className="hero-actions"><Link className="button" to="/quote">Let’s talk <span>→</span></Link><Link className="hero-work-link" to="/portfolio">Explore our work <span>↗</span></Link></div>
+        <p className="eyebrow"><span />Product engineering · Custom software</p>
+        <h1>Software built around the way your <em>business works.</em></h1>
+        <p className="hero-lead">Custom software, web platforms, integrations and automation to help you operate smarter and scale faster.</p>
+        <div className="hero-actions"><Link className="button" to="/quote">Discuss your project <span>→</span></Link><Link className="hero-work-link" to="/case-studies">View case studies <span>↗</span></Link></div>
         <div className="hero-proof"><span className="proof-mark">S.</span><p><strong>One accountable team.</strong><br />From first idea to what’s next.</p></div>
       </div>
       <div className="home-hero-visual">
@@ -115,7 +116,7 @@ const HomeHero = () => {
           <article><span>02</span><div><strong>Design</strong><small>Make the experience clear</small></div><i>↗</i></article>
           <article><span>03</span><div><strong>Engineering</strong><small>Build for what comes next</small></div><i>↗</i></article>
         </div>
-        <div className="hero-image-caption"><span className="live-dot" />PEOPLE, PRODUCT, PROGRESS</div>
+        <div className="hero-image-caption"><span className="live-dot" />PRODUCT, PLATFORM, PROGRESS</div>
         <div className="hero-slideshow-controls" aria-label="Homepage image controls">
           {heroImages.map((slide, index) => <button key={slide.src} className={index === activeSlide ? 'active' : ''} type="button" aria-label={`Show image ${index + 1}`} aria-pressed={index === activeSlide} onClick={() => setActiveSlide(index)} />)}
           <button className="slideshow-toggle" type="button" aria-label={paused ? 'Play image rotation' : 'Pause image rotation'} onClick={() => setPaused(!paused)}>{paused ? '▶' : 'Ⅱ'}</button>
@@ -138,15 +139,25 @@ const IndustriesPreview = () => (
   </section>
 );
 
+const homeProcessSteps = [
+  ['01', 'Understand', 'We learn your goals, challenges and users before choosing a solution.'],
+  ['02', 'Build', 'We design and develop dependable software around the way your team works.'],
+  ['03', 'Improve', 'We iterate, optimize and support the product as your needs change.'],
+];
+
 export const Home = () => (
   <>
     <HomeHero />
     <section className="trust-strip"><p>Technology for real business contexts</p><div><span>HEALTHCARE</span><span>FINANCIAL SERVICES</span><span>RETAIL</span><span>LOGISTICS</span><span>ENTERPRISE</span></div></section>
+    <Records path="projects" title="Selected work" field="description" kicker="Work with purpose" to="/portfolio" action="Explore all work" />
+    <section className="home-process">
+      <div className="home-process-heading"><p className="section-kicker">A practical approach</p><h2>How we work</h2></div>
+      <div className="home-process-steps">{homeProcessSteps.map(([number, title, description]) => <article key={number}><span>{number}</span><div><h3>{title}</h3><p>{description}</p></div></article>)}</div>
+    </section>
     <section className="content-section intro-section"><div><p className="section-kicker">About Sernite</p><h2>We turn complex problems into dependable digital products.</h2></div><div className="intro-copy"><p>From the first workshop to launch and ongoing operations, Sernite brings strategy, design and engineering into one focused team.</p><Link className="text-link" to="/about">Discover our approach →</Link></div></section>
     <section className="content-section services-section"><div className="section-heading"><div><p className="section-kicker">Our expertise</p><h2>Technology that moves<br />your business forward.</h2></div><Link className="text-link" to="/services">Explore all services →</Link></div><ServiceList layout="rail" /></section>
     <section className="content-section why-section"><div className="why-panel"><p className="section-kicker light">Why Sernite</p><h2>Senior thinking.<br />Practical delivery.</h2><p>We keep every engagement close to the business outcome, with transparent decisions and visible progress.</p></div><div className="why-list">{[['01', 'One accountable team', 'Strategy, design and engineering work together from day one.'], ['02', 'Progress you can see', 'Short delivery cycles, regular demos and clear next steps.'], ['03', 'Built to last', 'Secure architecture and maintainable code are planned upfront.']].map(([n, h, p]) => <article key={n}><span>{n}</span><div><h3>{h}</h3><p>{p}</p></div></article>)}</div></section>
     <section className="tech-section"><div className="tech-heading"><p className="section-kicker">Technology expertise</p><h2>Purposeful tools.<br />Powerful outcomes.</h2><p>We choose the right tools for your goals—not the other way around.</p></div><div className="tech-marquee" aria-label="Technologies we work with"><div className="marquee-track"><div className="marquee-group">{['React', 'Node.js', 'MongoDB', 'Python', 'AWS', 'Kotlin', 'Swift', 'Docker'].map((tech) => <span key={tech}>{tech}<i>✳</i></span>)}</div><div className="marquee-group" aria-hidden="true">{['React', 'Node.js', 'MongoDB', 'Python', 'AWS', 'Kotlin', 'Swift', 'Docker'].map((tech) => <span key={tech}>{tech}<i>✳</i></span>)}</div></div></div></section>
-    <Records path="projects" title="Selected work" field="description" kicker="Work with purpose" to="/portfolio" action="Explore all work" />
     <IndustriesPreview />
     <Records path="testimonials" title="Good work. Good people." field="message" kicker="Client perspectives" to="/testimonials" action="More kind words" />
     <Records path="blogs" title="Ideas worth sharing." field="excerpt" kicker="Latest thinking" to="/blog" action="Visit the journal" />
@@ -154,8 +165,72 @@ export const Home = () => (
   </>
 );
 
+const serviceProcessSteps = [
+  ['01', 'Discover', 'Understand the business, requirements, users and challenges.'],
+  ['02', 'Plan', 'Define the scope, technical approach and delivery roadmap.'],
+  ['03', 'Design', 'Shape clear user journeys and interfaces around real needs.'],
+  ['04', 'Develop', 'Build, test and prepare reliable digital solutions for launch.'],
+  ['05', 'Support', 'Maintain, improve and optimize the product over time.'],
+];
+
+const technologyGroups = [
+  ['Product experience', ['React', 'React Native', 'Flutter', 'Figma', 'FigJam']],
+  ['Application engineering', ['Node.js', 'Java', 'Python', 'Kotlin', 'Swift']],
+  ['Data & integration', ['PostgreSQL', 'MongoDB', 'Express', 'REST APIs', 'Firebase']],
+  ['Cloud & delivery', ['AWS', 'Azure', 'Docker', 'Terraform', 'Shopify', 'Razorpay']],
+];
+
+const servicePrinciples = [
+  ['01', 'Business-first thinking', 'We understand the problem before choosing the technology.'],
+  ['02', 'Reliable engineering', 'Clear architecture and maintainability are part of the work from day one.'],
+  ['03', 'Transparent communication', 'Defined milestones and regular progress keep decisions visible.'],
+  ['04', 'Long-term support', 'We help teams maintain, improve and scale what we build.'],
+];
+
 export const Services = () => (
-  <><section className="inner-hero services-hero"><div><p className="eyebrow"><span />What we do</p><h1>Services for the full<br />digital lifecycle.</h1><p>From defining the right product to engineering and scaling it, our teams work as one.</p><Link className="button" to="/quote">Tell us what you need <span>→</span></Link></div><img src={serviceImages['software-development']} alt="A software team reviewing a digital product" fetchPriority="high" /></section><section className="content-section"><div className="services-directory-heading"><p className="section-kicker">Explore our capabilities</p><h2>One team. The right expertise.</h2><p>Choose a service to see what it can solve, how we work and what you can expect.</p></div><ServiceList /></section></>
+  <>
+    <section className="services-page-hero">
+      <div className="services-page-hero-inner">
+        <div className="services-page-copy">
+          <p className="eyebrow"><span />Our services / What we do</p>
+          <h1>Technology solutions built around your <em>business.</em></h1>
+          <p>From custom software and web applications to mobile development, cloud infrastructure and intelligent automation, we build digital solutions that help businesses operate better and grow faster.</p>
+          <div className="services-page-actions"><a className="button" href="#service-catalog">Explore our services <span>↓</span></a><Link className="button button-outline" to="/quote">Discuss your project <span>→</span></Link></div>
+        </div>
+        <div className="services-page-visual">
+          <div className="services-product-frame">
+            <div className="services-product-toolbar"><span><i /><i /><i /></span><strong>SERNITE / PRODUCT WORKSPACE</strong><span>OVERVIEW</span></div>
+            <img src={serviceImages['software-development']} alt="Business analytics dashboard interface" fetchPriority="high" />
+          </div>
+          <p className="services-visual-caption">Software that fits your operation—not the other way around.</p>
+        </div>
+      </div>
+      <div className="services-hero-bottom"><span>Strategy</span><i>·</i><span>Design</span><i>·</i><span>Engineering</span><i>·</i><span>Ongoing support</span></div>
+    </section>
+
+    <section className="content-section services-catalog" id="service-catalog">
+      <div className="services-catalog-heading"><div><p className="section-kicker">Explore our capabilities</p><h2>The right expertise for what comes next.</h2></div><p>Choose a service to see what it can solve, how we work and what you can expect.</p></div>
+      <ServiceList />
+    </section>
+
+    <section className="content-section services-process-section">
+      <div className="services-section-heading"><div><p className="section-kicker">From idea to implementation</p><h2>A clear process.<br />A dependable outcome.</h2></div><p>We keep every project focused on business goals, quality and long-term success.</p></div>
+      <div className="services-process-grid">{serviceProcessSteps.map(([number, title, description]) => <article key={number}><span>{number}</span><div><h3>{title}</h3><p>{description}</p></div></article>)}</div>
+    </section>
+
+    <section className="services-technology-section">
+      <div className="services-technology-inner"><div className="services-section-heading"><div><p className="section-kicker">Technology expertise</p><h2>Built with the right technology.</h2></div><p>We choose tools to fit the problem, your team and the product’s long-term needs.</p></div>
+        <div className="technology-group-grid">{technologyGroups.map(([category, items]) => <article key={category}><h3>{category}</h3><div>{items.map((item) => <span key={item}>{item}</span>)}</div></article>)}</div>
+      </div>
+    </section>
+
+    <section className="content-section services-principles-section">
+      <div className="services-section-heading"><div><p className="section-kicker">Why Sernite</p><h2>More than development.<br />A technology partner.</h2></div><p>Thoughtful decisions, dependable engineering and a team that stays accountable to the outcome.</p></div>
+      <div className="service-principles-grid">{servicePrinciples.map(([number, title, description]) => <article key={number}><span>{number}</span><h3>{title}</h3><p>{description}</p></article>)}</div>
+    </section>
+
+    <section className="services-page-cta"><div><p className="section-kicker light">Start with a conversation</p><h2>Have a project in mind?</h2><p>Let’s discuss your requirements and explore a practical next step for your business.</p></div><div><Link className="button button-light" to="/quote">Discuss your project <span>→</span></Link><Link className="services-contact-link" to="/contact">Contact our team</Link></div></section>
+  </>
 );
 
 const relatedTerms = {
