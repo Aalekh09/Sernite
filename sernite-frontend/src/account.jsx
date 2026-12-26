@@ -61,6 +61,7 @@ const Note = ({ state }) => <p role="status">{state.loading ? 'Loading…' : sta
 
 function WorkspaceSidebar({ role, active }) {
   const isAdmin = role === 'admin';
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const items = isAdmin
     ? [
         ['overview', 'Overview', '/admin'],
@@ -79,12 +80,15 @@ function WorkspaceSidebar({ role, active }) {
       ];
   const primaryItems = items.slice(0, 2);
   const secondaryItems = items.slice(2);
-  const renderItems = (entries) => entries.map(([key, label, to]) => <Link className={active === key ? 'active' : ''} aria-current={active === key ? 'page' : undefined} key={key} to={to}><span>{label}</span><i>↗</i></Link>);
+  const renderItems = (entries) => entries.map(([key, label, to]) => <Link className={active === key ? 'active' : ''} aria-current={active === key ? 'page' : undefined} key={key} to={to} onClick={() => { if (isAdmin) setMobileNavOpen(false); }}><span>{label}</span><i>↗</i></Link>);
   return (
     <aside className="workspace-sidebar">
       <div>
-        <p className="workspace-sidebar-label">{isAdmin ? 'Administration' : 'Client workspace'}</p>
-        <nav aria-label={`${isAdmin ? 'Admin' : 'User'} dashboard navigation`}>
+        <div className="workspace-sidebar-heading">
+          <p className="workspace-sidebar-label">{isAdmin ? 'Administration' : 'Client workspace'}</p>
+          {isAdmin && <button className="workspace-sidebar-toggle" type="button" aria-controls="admin-dashboard-navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? 'Hide menu' : 'Show menu'}<span aria-hidden="true">{mobileNavOpen ? '−' : '+'}</span></button>}
+        </div>
+        <nav id={isAdmin ? 'admin-dashboard-navigation' : undefined} className={isAdmin ? (mobileNavOpen ? 'is-open' : 'is-collapsed') : undefined} aria-label={`${isAdmin ? 'Admin' : 'User'} dashboard navigation`}>
           <p className="workspace-nav-group">Workspace</p>
           {renderItems(primaryItems)}
           <p className="workspace-nav-group">{isAdmin ? 'Website content' : 'Quick links'}</p>
@@ -216,10 +220,10 @@ function Manager({ path }) {
               const context = path === 'testimonials' ? item.company : path === 'careers' ? [item.location, item.type].filter(Boolean).join(' · ') : item.category;
               const summary = path === 'blogs' ? item.excerpt : path === 'projects' ? item.description : path === 'testimonials' ? item.message : item.description;
               return <tr key={item._id}>
-                <td><div className="admin-table-record"><strong>{item.title || item.name}</strong><small>{summary || (path === 'projects' ? item.technologies?.join(' · ') : '') || '—'}</small></div></td>
-                <td>{context || '—'}</td>
-                <td><span className={`admin-table-badge${statusActive ? ' is-active' : ''}`}>{recordStatus}</span></td>
-                <td><div className="admin-table-actions">
+                <td data-label="Record"><div className="admin-table-record"><strong>{item.title || item.name}</strong><small>{summary || (path === 'projects' ? item.technologies?.join(' · ') : '') || '—'}</small></div></td>
+                <td data-label="Category / context">{context || '—'}</td>
+                <td data-label="Status"><span className={`admin-table-badge${statusActive ? ' is-active' : ''}`}>{recordStatus}</span></td>
+                <td data-label="Actions"><div className="admin-table-actions">
                   <Link className="admin-table-action" to={`/admin/content/${path}/${item._id}`}>View</Link>
                   <button type="button" className="admin-table-action" onClick={() => setEditing(item)}>Edit</button>
                   <button type="button" className="admin-table-action is-danger" onClick={() => window.confirm('Delete this record?') && run(() => api(`${path}/${item._id}`, 'DELETE'), 'Deleted.')}>Delete</button>
@@ -294,11 +298,11 @@ function Submissions({ path, statuses }) {
               const requestType = item.service || item.subject || (path === 'applications' ? 'Job application' : 'Contact message');
               return <Fragment key={item._id}>
                 <tr>
-                  <td><div className="admin-table-record"><strong>{item.name || 'Unnamed contact'}</strong><small>{item.email ? <a href={`mailto:${item.email}`}>{item.email}</a> : 'No email'}{item.phone && <> · {item.phone}</>}</small></div></td>
-                  <td><div className="admin-table-record"><strong>{requestType}</strong><small>{item.company || item.budget || (path === 'applications' ? 'Career application' : 'Project inquiry')}</small></div></td>
-                  <td className="admin-table-date">{received}</td>
-                  <td><select className="admin-status-select" aria-label={`Set status for ${item.name || 'submission'}`} value={item.status || 'new'} onChange={(e) => run(() => api(`${path}/${item._id}`, 'PATCH', { status: e.target.value }))}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></td>
-                  <td><div className="admin-table-actions">
+                  <td data-label="Contact"><div className="admin-table-record"><strong>{item.name || 'Unnamed contact'}</strong><small>{item.email ? <a href={`mailto:${item.email}`}>{item.email}</a> : 'No email'}{item.phone && <> · {item.phone}</>}</small></div></td>
+                  <td data-label="Request"><div className="admin-table-record"><strong>{requestType}</strong><small>{item.company || item.budget || (path === 'applications' ? 'Career application' : 'Project inquiry')}</small></div></td>
+                  <td className="admin-table-date" data-label="Received">{received}</td>
+                  <td data-label="Status"><select className="admin-status-select" aria-label={`Set status for ${item.name || 'submission'}`} value={item.status || 'new'} onChange={(e) => run(() => api(`${path}/${item._id}`, 'PATCH', { status: e.target.value }))}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></td>
+                  <td data-label="Actions"><div className="admin-table-actions">
                     <button type="button" className="admin-table-action" aria-expanded={isExpanded} onClick={() => setExpandedId(isExpanded ? null : item._id)}>{isExpanded ? 'Hide' : 'Details'}</button>
                     <button type="button" className="admin-table-action is-danger" onClick={() => window.confirm('Delete this record?') && run(() => api(`${path}/${item._id}`, 'DELETE'))}>Delete</button>
                   </div></td>
