@@ -116,11 +116,13 @@ export function Careers() {
   const state = useList('careers');
   const [job, setJob] = useState(null);
   const [message, setMessage] = useState('');
+  const [applicationIsTracked, setApplicationIsTracked] = useState(false);
   const [busy, setBusy] = useState(false);
   async function apply(e) {
     e.preventDefault();
     const form = e.target;
     setBusy(true);
+    setApplicationIsTracked(false);
     try {
       const token = localStorage.getItem('token');
       const body = JSON.stringify({ ...Object.fromEntries(new FormData(form)), career: job._id });
@@ -128,6 +130,7 @@ export function Careers() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message);
       form.reset();
+      setApplicationIsTracked(Boolean(data.tracked));
       setMessage(data.tracked
         ? 'Application sent. Track its review status under My applications in your workspace.'
         : 'Application sent. Apply while signed in to track its review status in your workspace.');
@@ -139,7 +142,7 @@ export function Careers() {
   return (
     <Page title="Careers" intro="See open roles and apply online.">
       <Status state={state} empty="There are no open roles right now." />
-      <div className="careers-list">{state.items.map((c) => <article key={c._id}><div><p className="job-meta">{c.location} · {c.type}</p><h3>{c.title}</h3><p>{c.description}</p></div><button className="button" onClick={() => { setJob(c); setMessage(''); }}>Apply <span>→</span></button></article>)}</div>
+      <div className="careers-list">{state.items.map((c) => <article key={c._id}><div><p className="job-meta">{c.location} · {c.type}</p><h3>{c.title}</h3><p>{c.description}</p></div><button className="button" onClick={() => { setJob(c); setMessage(''); setApplicationIsTracked(false); }}>Apply <span>→</span></button></article>)}</div>
       {job && (
         <form className="form-panel application-form" onSubmit={apply}>
           <p className="section-kicker">Application</p><h2>Apply for {job.title}</h2>
@@ -148,6 +151,7 @@ export function Careers() {
           <label>Cover letter<textarea name="coverLetter" rows="4" maxLength="5000" /></label>
           <button className="button" disabled={busy}>{busy ? 'Sending…' : 'Send application'}</button>
           <p role="status">{message}</p>
+          {applicationIsTracked && <Link className="text-link" to="/dashboard#career-applications">View your application status <span>→</span></Link>}
         </form>
       )}
     </Page>

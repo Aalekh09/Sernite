@@ -320,11 +320,14 @@ function Submissions({ path, statuses }) {
             <tbody>{visibleRecords.map((item) => {
               const isExpanded = expandedId === item._id;
               const received = item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
-              const requestType = item.service || item.subject || (path === 'applications' ? 'Job application' : 'Contact message');
+              const requestType = item.service || item.subject || (path === 'applications' ? item.career?.title || 'Job application' : 'Contact message');
+              const requestContext = path === 'applications'
+                ? [item.career?.location, item.career?.type].filter(Boolean).join(' · ') || 'Career application'
+                : item.company || item.budget || 'Project inquiry';
               return <Fragment key={item._id}>
                 <tr>
                   <td data-label="Contact"><div className="admin-table-record"><strong>{item.name || 'Unnamed contact'}</strong><small>{item.email ? <a href={`mailto:${item.email}`}>{item.email}</a> : 'No email'}{item.phone && <> · {item.phone}</>}</small></div></td>
-                  <td data-label="Request"><div className="admin-table-record"><strong>{requestType}</strong><small>{item.company || item.budget || (path === 'applications' ? 'Career application' : 'Project inquiry')}</small></div></td>
+                  <td data-label="Request"><div className="admin-table-record"><strong>{requestType}</strong><small>{requestContext}</small></div></td>
                   <td className="admin-table-date" data-label="Received">{received}</td>
                   <td data-label="Status"><select className="admin-status-select" aria-label={`Set status for ${item.name || 'submission'}`} value={item.status || 'new'} onChange={(e) => run(() => api(`${path}/${item._id}`, 'PATCH', { status: e.target.value }))}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></td>
                   <td data-label="Actions"><div className="admin-table-actions">
@@ -333,7 +336,7 @@ function Submissions({ path, statuses }) {
                   </div></td>
                 </tr>
                 {isExpanded && <tr className="admin-details-row"><td colSpan="5"><div className="admin-details-panel">
-                  <div className="admin-details-meta">{[[ 'Company', item.company ], [ 'Service', item.service ], [ 'Budget', item.budget ], [ 'Subject', item.subject ]].filter(([, value]) => value).map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
+                  <div className="admin-details-meta">{[[ 'Job role', item.career?.title ], [ 'Job location', item.career?.location ], [ 'Job type', item.career?.type ], [ 'Company', item.company ], [ 'Service', item.service ], [ 'Budget', item.budget ], [ 'Subject', item.subject ]].filter(([, value]) => value).map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
                   <div className="admin-details-message"><span>{path === 'applications' ? 'Cover letter' : path === 'contacts' ? 'Message' : 'Project details'}</span><p>{item.details || item.message || item.coverLetter || 'No additional details provided.'}</p></div>
                   {/^https?:\/\//i.test(item.resumeUrl) && <a className="admin-resume-link" href={item.resumeUrl} target="_blank" rel="noreferrer">View resume ↗</a>}
                 </div></td></tr>}

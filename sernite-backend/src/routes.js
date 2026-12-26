@@ -57,7 +57,11 @@ function forms(path, Model, fields) {
     if (Model === M.Application) result.tracked = Boolean(doc.user);
     res.status(201).json(result);
   });
-  router.get(`/${path}`, admin, async (req, res) => res.json(await Model.find().sort(newest)));
+  router.get(`/${path}`, admin, async (req, res) => {
+    const query = Model.find().sort(newest);
+    if (Model === M.Application) query.populate('career', 'title location type');
+    res.json(await query);
+  });
   if (Model === M.Inquiry) router.get('/inquiries/mine', user, async (req, res) => res.json(await Model.find({ user: req.account.id }).sort(newest)));
   if (Model === M.Application) router.get('/applications/mine', user, async (req, res) => res.json(await Model.find({ user: req.account.id }).select('career status createdAt').populate('career', 'title location type').sort(newest)));
   router.get(`/${path}/:id`, admin, async (req, res) => found(res, await Model.findById(req.params.id)));
