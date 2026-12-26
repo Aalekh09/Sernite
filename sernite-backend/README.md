@@ -3,7 +3,7 @@
 ## Setup
 1. `npm install`
 2. Copy `.env.example` to `.env` and fill it in (local MongoDB or a MongoDB Atlas URI)
-3. Set `ADMIN_EMAIL` and an `ADMIN_PASSWORD` with at least 12 characters, then run `npm run seed` (creates the admin and idempotently inserts labeled sample content)
+3. Set `ADMIN_EMAIL` and an `ADMIN_PASSWORD` with at least 8 characters, then run `npm run seed` (creates the admin and idempotently inserts labeled sample content)
 4. `npm run dev`
 
 For MongoDB Atlas, Vercel deployment, environment variables, and the sample content policy, see [`../DEPLOYMENT.md`](../DEPLOYMENT.md).

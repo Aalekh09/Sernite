@@ -5,7 +5,7 @@ import { Admin, Blog, Career, Inquiry, Project, Testimonial } from './models.js'
 
 const { MONGO_URI, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
 if (!MONGO_URI) throw new Error('Set MONGO_URI to your MongoDB Atlas connection string');
-if (!ADMIN_EMAIL || !ADMIN_PASSWORD || ADMIN_PASSWORD.length < 12) throw new Error('Set ADMIN_EMAIL and an ADMIN_PASSWORD with at least 12 characters');
+if (!ADMIN_EMAIL || !ADMIN_PASSWORD || ADMIN_PASSWORD.length < 8) throw new Error('Set ADMIN_EMAIL and an 8+ character ADMIN_PASSWORD');
 await mongoose.connect(MONGO_URI);
 await Admin.findOneAndUpdate(
   { email: ADMIN_EMAIL.toLowerCase() },
