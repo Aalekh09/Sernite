@@ -122,12 +122,15 @@ export function Careers() {
     const form = e.target;
     setBusy(true);
     try {
+      const token = localStorage.getItem('token');
       const body = JSON.stringify({ ...Object.fromEntries(new FormData(form)), career: job._id });
-      const res = await fetch(`${API}/applications`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+      const res = await fetch(`${API}/applications`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message);
       form.reset();
-      setMessage('Application sent.');
+      setMessage(data.tracked
+        ? 'Application sent. Track its review status under My applications in your workspace.'
+        : 'Application sent. Apply while signed in to track its review status in your workspace.');
     } catch (err) {
       setMessage(`Application not sent: ${err.message}`);
     }

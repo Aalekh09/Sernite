@@ -18,4 +18,4 @@ export const Blog = make('Blog', { title: req, category: req, excerpt: str, cont
 export const Project = make('Project', { title: req, category: req, description: long, technologies: [str], image: str, link: str, featured: Boolean });
 export const Testimonial = make('Testimonial', { name: req, company: str, message: long, rating: { type: Number, min: 1, max: 5 } });
 export const Career = make('Career', { title: req, location: req, type: str, description: long, open: { type: Boolean, default: true } });
-export const Application = make('Application', { career: { type: Schema.Types.ObjectId, ref: 'Career', required: true }, name: req, email, phone: str, resumeUrl: req, coverLetter: { type: String, maxlength: 5000 }, status: status(['new', 'shortlisted', 'rejected']) });
+export const Application = make('Application', { user: { type: Schema.Types.ObjectId, ref: 'User' }, career: { type: Schema.Types.ObjectId, ref: 'Career', required: true }, name: req, email, phone: str, resumeUrl: req, coverLetter: { type: String, maxlength: 5000 }, status: status(['new', 'shortlisted', 'rejected']) });

@@ -11,8 +11,20 @@ const resources = [['/blog', 'Articles'], ['/testimonials', 'Testimonials'], ['/
 export default function Layout() {
   const [open, setOpen] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
-  const { pathname, search } = useLocation();
-  useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname, search]);
+  const { pathname, search, hash } = useLocation();
+  useEffect(() => {
+    setOpen(false);
+    if (!hash) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      } else window.scrollTo(0, 0);
+    });
+  }, [pathname, search, hash]);
   useEffect(() => {
     const updateVisibility = () => setShowBackToTop(window.scrollY > 420);
     updateVisibility();

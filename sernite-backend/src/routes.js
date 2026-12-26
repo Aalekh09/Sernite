@@ -53,10 +53,13 @@ function forms(path, Model, fields) {
     if (req.account?.role === 'user') data.user = req.account.id;
     if (Model === M.Application && !(await M.Career.exists({ _id: data.career, open: true }))) return res.status(400).json({ message: 'Job is not open' });
     const doc = await Model.create(data);
-    res.status(201).json({ message: 'Submitted successfully', id: doc.id });
+    const result = { message: 'Submitted successfully', id: doc.id };
+    if (Model === M.Application) result.tracked = Boolean(doc.user);
+    res.status(201).json(result);
   });
   router.get(`/${path}`, admin, async (req, res) => res.json(await Model.find().sort(newest)));
   if (Model === M.Inquiry) router.get('/inquiries/mine', user, async (req, res) => res.json(await Model.find({ user: req.account.id }).sort(newest)));
+  if (Model === M.Application) router.get('/applications/mine', user, async (req, res) => res.json(await Model.find({ user: req.account.id }).select('career status createdAt').populate('career', 'title location type').sort(newest)));
   router.get(`/${path}/:id`, admin, async (req, res) => found(res, await Model.findById(req.params.id)));
   router.patch(`/${path}/:id`, admin, async (req, res) => found(res, await Model.findByIdAndUpdate(req.params.id, pick(req.body, ['status']), { new: true, runValidators: true })));
   router.delete(`/${path}/:id`, admin, async (req, res) => found(res, await Model.findByIdAndDelete(req.params.id)));

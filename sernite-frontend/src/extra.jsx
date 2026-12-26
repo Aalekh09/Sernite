@@ -87,6 +87,7 @@ function QuoteServiceSelect({ value, onChange, triggerRef }) {
     onChange(services[index].name);
     setActiveIndex(index);
     setOpen(false);
+    triggerRef.current?.focus();
   }
 
   function handleKeyDown(event) {
@@ -118,21 +119,22 @@ function QuoteServiceSelect({ value, onChange, triggerRef }) {
   }
 
   return (
-    <label className="quote-service-field">Service
+    <div className="quote-service-field">
+      <span id="quote-service-label">Service</span>
       <div className="quote-service-select" ref={rootRef} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
         <input type="hidden" name="service" value={value} />
-        <button ref={triggerRef} id="quote-service-trigger" type="button" className="quote-service-trigger" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls="quote-service-options" aria-activedescendant={open ? `quote-service-option-${services[activeIndex].slug}` : undefined} aria-required="true" onClick={toggle} onKeyDown={handleKeyDown}>
-          <span className={value ? '' : 'is-placeholder'}>{value || 'Choose a service'}</span>
+        <button ref={triggerRef} id="quote-service-trigger" type="button" className="quote-service-trigger" role="combobox" aria-labelledby="quote-service-label quote-service-value" aria-haspopup="listbox" aria-expanded={open} aria-controls="quote-service-options" aria-activedescendant={open ? `quote-service-option-${services[activeIndex].slug}` : undefined} aria-required="true" onClick={toggle} onKeyDown={handleKeyDown}>
+          <span id="quote-service-value" className={value ? '' : 'is-placeholder'}>{value || 'Choose a service'}</span>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
         </button>
         <div className="quote-service-options" id="quote-service-options" role="listbox" aria-label="Available services" hidden={!open}>
           {services.map((service, index) => {
             const selected = value === service.name;
-            return <div className={`quote-service-option${selected ? ' is-selected' : ''}${activeIndex === index ? ' is-active' : ''}`} id={`quote-service-option-${service.slug}`} role="option" aria-selected={selected} key={service.slug} onMouseEnter={() => setActiveIndex(index)} onClick={() => choose(index)}><span>{service.name}</span>{selected && <i aria-hidden="true">✓</i>}</div>;
+            return <button type="button" tabIndex={-1} className={`quote-service-option${selected ? ' is-selected' : ''}${activeIndex === index ? ' is-active' : ''}`} id={`quote-service-option-${service.slug}`} role="option" aria-selected={selected} key={service.slug} onMouseEnter={() => setActiveIndex(index)} onClick={() => choose(index)}><span>{service.name}</span>{selected && <i aria-hidden="true">✓</i>}</button>;
           })}
         </div>
       </div>
-    </label>
+    </div>
   );
 }
 

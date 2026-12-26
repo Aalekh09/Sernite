@@ -61,6 +61,7 @@ const Note = ({ state }) => <p role="status">{state.loading ? 'Loading…' : sta
 
 function WorkspaceSidebar({ role, active }) {
   const isAdmin = role === 'admin';
+  const navigationId = isAdmin ? 'admin-dashboard-navigation' : 'user-dashboard-navigation';
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const items = isAdmin
     ? [
@@ -75,20 +76,21 @@ function WorkspaceSidebar({ role, active }) {
     : [
         ['overview', 'Overview', '/dashboard'],
         ['requests', 'My requests', '/dashboard#requests'],
+        ['applications', 'My applications', '/dashboard#career-applications'],
         ['quote', 'New project', '/quote'],
         ['contact', 'Contact team', '/contact'],
       ];
-  const primaryItems = items.slice(0, 2);
-  const secondaryItems = items.slice(2);
-  const renderItems = (entries) => entries.map(([key, label, to]) => <Link className={active === key ? 'active' : ''} aria-current={active === key ? 'page' : undefined} key={key} to={to} onClick={() => { if (isAdmin) setMobileNavOpen(false); }}><span>{label}</span><i>↗</i></Link>);
+  const primaryItems = items.slice(0, isAdmin ? 2 : 3);
+  const secondaryItems = items.slice(primaryItems.length);
+  const renderItems = (entries) => entries.map(([key, label, to]) => <Link className={active === key ? 'active' : ''} aria-current={active === key ? 'page' : undefined} key={key} to={to} onClick={() => setMobileNavOpen(false)}><span>{label}</span><i>↗</i></Link>);
   return (
     <aside className="workspace-sidebar">
       <div>
         <div className="workspace-sidebar-heading">
           <p className="workspace-sidebar-label">{isAdmin ? 'Administration' : 'Client workspace'}</p>
-          {isAdmin && <button className="workspace-sidebar-toggle" type="button" aria-controls="admin-dashboard-navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? 'Hide menu' : 'Show menu'}<span aria-hidden="true">{mobileNavOpen ? '−' : '+'}</span></button>}
+          <button className="workspace-sidebar-toggle" type="button" aria-controls={navigationId} aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? 'Hide menu' : 'Show menu'}<span aria-hidden="true">{mobileNavOpen ? '−' : '+'}</span></button>
         </div>
-        <nav id={isAdmin ? 'admin-dashboard-navigation' : undefined} className={isAdmin ? (mobileNavOpen ? 'is-open' : 'is-collapsed') : undefined} aria-label={`${isAdmin ? 'Admin' : 'User'} dashboard navigation`}>
+        <nav id={navigationId} className={mobileNavOpen ? 'is-open' : 'is-collapsed'} aria-label={`${isAdmin ? 'Admin' : 'User'} dashboard navigation`}>
           <p className="workspace-nav-group">Workspace</p>
           {renderItems(primaryItems)}
           <p className="workspace-nav-group">{isAdmin ? 'Website content' : 'Quick links'}</p>
@@ -106,12 +108,18 @@ function WorkspaceSidebar({ role, active }) {
 export function UserDashboard() {
   const [me] = useApi('auth/me');
   const [mine] = useApi('inquiries/mine');
+  const [applications] = useApi('applications/mine');
+  const { hash } = useLocation();
   const requests = mine.data || [];
+  const careerApplications = applications.data || [];
   const activeRequests = requests.filter((request) => !['closed', 'rejected'].includes(request.status)).length;
   const closedRequests = requests.filter((request) => ['closed', 'rejected'].includes(request.status)).length;
+  const activeNavigationItem = hash === '#requests' ? 'requests'
+    : hash === '#career-applications' ? 'applications'
+      : 'overview';
   return (
     <section className="dashboard-layout user-dashboard workspace-page">
-      <WorkspaceSidebar role="user" active="overview" />
+      <WorkspaceSidebar role="user" active={activeNavigationItem} />
       <div className="workspace-content">
       <div className="dashboard-head user-dashboard-head">
         <div><p className="section-kicker">Sernite / Client workspace</p><h1>Your workspace.</h1><p>Keep an eye on your requests and what happens next.</p></div>
@@ -133,6 +141,23 @@ export function UserDashboard() {
               <div className="request-summary"><h3>{q.service}</h3><p>{q.details}</p></div>
               <div className="request-meta"><span className={`status status-${(q.status || 'new').toLowerCase().replace(/[^a-z0-9-]/g, '')}`}>{q.status || 'new'}</span><small>{q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Request received'}</small></div>
             </article>)}</div>}
+          </section>
+          <section className="requests-panel career-applications-panel" id="career-applications">
+            <div className="requests-panel-head"><div><p className="section-kicker">Career activity</p><h2>Your applications</h2></div><Link className="text-link" to="/careers">Browse open roles <span>→</span></Link></div>
+            {(applications.loading || applications.error) && <Note state={applications} />}
+            {!applications.loading && !applications.error && !careerApplications.length && <div className="dashboard-empty"><span className="empty-icon">↗</span><h3>No career applications yet.</h3><p>Applications submitted while you’re signed in will appear here, including their latest review status.</p><Link className="button" to="/careers">Browse open roles <span>→</span></Link></div>}
+            {!!careerApplications.length && <div className="request-list">{careerApplications.map((application) => {
+              const status = application.status || 'new';
+              const statusLabel = status === 'shortlisted' ? 'Shortlisted' : status === 'rejected' ? 'Not selected' : 'Received';
+              const appliedDate = application.createdAt
+                ? new Date(application.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                : 'Application received';
+              return <article className="request-row career-application-row" key={application._id}>
+                <span className="request-indicator" />
+                <div className="request-summary"><h3>{application.career?.title || 'Career application'}</h3><p>{[application.career?.location, application.career?.type].filter(Boolean).join(' · ') || 'Application submitted'}</p></div>
+                <div className="request-meta"><span className={`status status-${status}`}>{statusLabel}</span><small>Applied {appliedDate}</small></div>
+              </article>;
+            })}</div>}
           </section>
         </div>
         <aside className="dashboard-support-card"><span className="support-symbol">S.</span><p className="section-kicker light">Need a hand?</p><h2>Good work starts with a good conversation.</h2><p>Have a question or a new idea? Our team is one message away.</p><Link to="/contact">Contact the team <span>→</span></Link></aside>
