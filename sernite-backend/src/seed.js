@@ -41,11 +41,11 @@ const sampleContent = [
     model: Project,
     key: 'title',
     entries: [
-      { title: '[Sample] Retail inventory dashboard', category: 'Retail', description: 'Illustrative demo project, not client work. A dashboard concept for comparing online and store stock.', technologies: ['React', 'Node.js', 'MongoDB'], image: image('photo-1556742049-0cfed4f6a45d'), featured: true, isDemo: true },
-      { title: '[Sample] Clinic appointment portal', category: 'Healthcare', description: 'Illustrative demo project, not client work. A booking concept with appointment reminders and a patient-friendly schedule.', technologies: ['React', 'Express', 'MongoDB'], image: image('photo-1576091160399-112ba8d25d1d'), featured: true, isDemo: true },
-      { title: '[Sample] Learning progress workspace', category: 'Education', description: 'Illustrative demo project, not client work. A sample view for course progress, assignments and learner support.', technologies: ['React', 'Node.js'], image: image('photo-1509062522246-3755977927d7'), featured: true, isDemo: true },
-      { title: '[Sample] Delivery tracking experience', category: 'Logistics', description: 'Illustrative demo project, not client work. A tracking page concept that gives customers clearer delivery updates.', technologies: ['React', 'Maps API'], image: image('photo-1521791136064-7986c2920216'), featured: false, isDemo: true },
-      { title: '[Sample] Finance operations workspace', category: 'Financial services', description: 'Illustrative demo project, not client work. A concept for organizing onboarding steps and operational reporting.', technologies: ['React', 'Node.js', 'MongoDB'], image: image('photo-1460925895917-afdab827c52f'), featured: false, isDemo: true },
+      { title: '[Sample] Retail inventory dashboard', category: 'Retail', description: 'Concept project, not client work. A retail operations dashboard bringing store and online stock into one reviewable view, with low-stock alerts and a clear way to investigate mismatches.', technologies: ['React', 'Node.js', 'MongoDB'], image: image('photo-1556742049-0cfed4f6a45d'), featured: true, published: true, isDemo: true },
+      { title: '[Sample] Clinic appointment portal', category: 'Healthcare', description: 'Concept project, not client work. An appointment-booking experience with searchable availability, patient-friendly reminders, and staff tools for managing schedule changes.', technologies: ['React', 'Express', 'MongoDB'], image: image('photo-1576091160399-112ba8d25d1d'), featured: true, published: true, isDemo: true },
+      { title: '[Sample] Learning progress workspace', category: 'Education', description: 'Concept project, not client work. A learning workspace bringing course progress, upcoming assignments, and support actions into one accessible dashboard.', technologies: ['React', 'Node.js'], image: image('photo-1509062522246-3755977927d7'), featured: true, published: true, isDemo: true },
+      { title: '[Sample] Delivery tracking experience', category: 'Logistics', description: 'Concept project, not client work. A delivery-tracking experience with milestone updates, delivery windows, and clear exception handling for customers and support teams.', technologies: ['React', 'Maps API'], image: image('photo-1521791136064-7986c2920216'), featured: false, published: true, isDemo: true },
+      { title: '[Sample] Finance operations workspace', category: 'Financial services', description: 'Concept project, not client work. A finance operations workspace for tracking onboarding steps, outstanding documents, and audit-ready status changes.', technologies: ['React', 'Node.js', 'MongoDB'], image: image('photo-1460925895917-afdab827c52f'), featured: false, published: true, isDemo: true },
     ],
   },
   {
@@ -80,12 +80,26 @@ const legacySampleBlogBodies = new Map([
   ['[Sample] Keep the interface quick and clear', 'This is illustrative sample content for the Sernite website preview. Measure performance on real devices, optimize large assets, avoid unnecessary work during initial page load, and retest after each significant change.'],
 ]);
 
+const legacySampleProjectDescriptions = new Map([
+  ['[Sample] Retail inventory dashboard', 'Illustrative demo project, not client work. A dashboard concept for comparing online and store stock.'],
+  ['[Sample] Clinic appointment portal', 'Illustrative demo project, not client work. A booking concept with appointment reminders and a patient-friendly schedule.'],
+  ['[Sample] Learning progress workspace', 'Illustrative demo project, not client work. A sample view for course progress, assignments and learner support.'],
+  ['[Sample] Delivery tracking experience', 'Illustrative demo project, not client work. A tracking page concept that gives customers clearer delivery updates.'],
+  ['[Sample] Finance operations workspace', 'Illustrative demo project, not client work. A concept for organizing onboarding steps and operational reporting.'],
+]);
+
 for (const { model, key, entries } of sampleContent) {
   for (const entry of entries) {
     const insert = { ...entry };
     delete insert.isDemo;
+    const set = {};
+    if (entry.isDemo) set.isDemo = true;
+    if (model === Career && entry.isDemo) {
+      delete insert.open;
+      set.open = false;
+    }
     const update = { $setOnInsert: insert };
-    if (entry.isDemo) update.$set = { isDemo: true };
+    if (Object.keys(set).length) update.$set = set;
     await model.updateOne(
       { [key]: entry[key] },
       update,
@@ -95,6 +109,12 @@ for (const { model, key, entries } of sampleContent) {
       await model.updateOne(
         { title: entry.title, content: legacySampleBlogBodies.get(entry.title) },
         { $set: { content: entry.content, excerpt: entry.excerpt, isDemo: true } },
+      );
+    }
+    if (model === Project && legacySampleProjectDescriptions.has(entry.title)) {
+      await model.updateOne(
+        { title: entry.title, description: legacySampleProjectDescriptions.get(entry.title) },
+        { $set: { description: entry.description, isDemo: true } },
       );
     }
   }

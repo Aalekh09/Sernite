@@ -29,5 +29,6 @@ All routes are under `/api`. Protected routes require `Authorization: Bearer <to
 | `GET /admin/stats` | Admin |
 
 Career applications require a valid user token, are linked to that account, and appear in `/applications/mine`.
+Public career listings hide demo roles and support `page`, `limit`, and title search through `q`.
 
 Admin list endpoints accept `page`, `limit` (maximum 100), `q`, and `status` query parameters and return `{ items, total, page, limit, pages }`. Requests without those parameters keep the existing array response. Project content now has an explicit `published` flag; existing records without the field remain public until an admin changes their visibility.

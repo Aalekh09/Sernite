@@ -123,7 +123,7 @@ npm run seed
 
 It creates or updates the admin account and inserts labeled sample careers, blog posts, projects, testimonials and quote requests. Sample entries are explicitly marked as demos, not real job vacancies, client work, endorsements or leads. The seed does **not** create sample user accounts or career applications. Only run it against the database you intend to seed; never commit `.env` files or share production credentials.
 
-Sample pages and seeded quote requests display an illustrative-content label. Demo careers are not accepting applications, and demo inquiries are excluded from the quote-request total. Re-running the seed marks older sample inquiries and upgrades only the exact original short sample blog bodies; edited articles are left alone. The About, team, industries, FAQ, and case-study copy remains maintained in the frontend source.
+Sample pages and seeded quote requests display an illustrative-content label. Demo careers are hidden from public listings and are not accepting applications; demo inquiries are excluded from the quote-request total. Re-running the seed marks older sample records, closes demo careers, upgrades exact original sample project descriptions, and upgrades only the exact original short sample blog bodies. Edited articles and projects are left alone. The About, team, industries, FAQ, and case-study copy remains maintained in the frontend source.
 
 ## Email notifications
 

@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { rateLimit } from 'express-rate-limit';
 import { createHash, randomBytes } from 'node:crypto';
 import * as M from './models.js';
 import { sign, requireRole, optionalAuth } from './auth.js';
 import { buildListFilter, parseListOptions } from './pagination.js';
+import { trustedFilter } from './queryFilters.js';
 import { sendEmail, sendStatusEmail, sendSubmissionEmails } from './notifications.js';
 
 const router = Router();
@@ -20,6 +20,16 @@ const clientUrl = () => (process.env.CLIENT_URLS || process.env.CLIENT_URL || ''
 
 function wantsPagination(req) {
   return ['page', 'limit', 'q', 'status'].some((key) => Object.hasOwn(req.query, key));
+}
+
+function visibleContentFilter(req, path, publicFilter) {
+  if (req.account?.role === 'admin') return {};
+  const filter = { ...publicFilter };
+  if (path === 'careers') {
+    filter.isDemo = { $ne: true };
+    filter.title = { $not: /^\[sample\]/i };
+  }
+  return trustedFilter(filter);
 }
 
 async function sendFormEmails(path, record) {
@@ -80,7 +90,7 @@ router.post('/auth/password-reset/:token', authLimit, async (req, res) => {
     return res.status(400).json({ message: 'Password needs 8+ characters' });
   }
   const tokenHash = createHash('sha256').update(req.params.token).digest('hex');
-  const criteria = mongoose.trusted({ passwordResetTokenHash: tokenHash, passwordResetExpires: { $gt: new Date() } });
+  const criteria = trustedFilter({ passwordResetTokenHash: tokenHash, passwordResetExpires: { $gt: new Date() } });
   const account = await M.User.findOne(criteria).select('+passwordResetTokenHash +passwordResetExpires')
     || await M.Admin.findOne(criteria).select('+passwordResetTokenHash +passwordResetExpires');
   if (!account) return res.status(400).json({ message: 'This password reset link is invalid or expired.' });
@@ -95,19 +105,19 @@ router.post('/auth/password-reset/:token', authLimit, async (req, res) => {
 
 // Content: anyone can read, only admin can change
 function content(path, Model, fields, publicFilter = {}, searchFields = []) {
-  const visible = (req) => (req.account?.role === 'admin' ? {} : mongoose.trusted(publicFilter));
+  const visible = (req) => visibleContentFilter(req, path, publicFilter);
   router.get(`/${path}`, optionalAuth, async (req, res) => {
     const filter = visible(req);
     if (!wantsPagination(req)) return res.json(await Model.find(filter).sort(newest));
     const options = parseListOptions(req.query);
-    const query = mongoose.trusted(buildListFilter({ base: filter, fields: searchFields, kind: path.slice(0, -1) }, options));
+    const query = trustedFilter(buildListFilter({ base: filter, fields: searchFields, kind: path.slice(0, -1) }, options));
     const [items, total] = await Promise.all([
       Model.find(query).sort(newest).skip(options.skip).limit(options.limit),
       Model.countDocuments(query),
     ]);
     res.json({ items, total, page: options.page, limit: options.limit, pages: Math.ceil(total / options.limit) });
   });
-  router.get(`/${path}/:id`, optionalAuth, async (req, res) => found(res, await Model.findOne(mongoose.trusted({ ...visible(req), _id: req.params.id }))));
+  router.get(`/${path}/:id`, optionalAuth, async (req, res) => found(res, await Model.findOne(trustedFilter({ ...visible(req), _id: req.params.id }))));
   router.post(`/${path}`, admin, async (req, res) => res.status(201).json(await Model.create(pick(req.body, fields))));
   router.put(`/${path}/:id`, admin, async (req, res) => found(res, await Model.findByIdAndUpdate(req.params.id, pick(req.body, fields), { new: true, runValidators: true })));
   router.delete(`/${path}/:id`, admin, async (req, res) => found(res, await Model.findByIdAndDelete(req.params.id)));
@@ -115,14 +125,14 @@ function content(path, Model, fields, publicFilter = {}, searchFields = []) {
 content('blogs', M.Blog, ['title', 'category', 'excerpt', 'content', 'image', 'author', 'published', 'isDemo'], { published: true }, ['title', 'category', 'excerpt', 'author']);
 content('projects', M.Project, ['title', 'category', 'description', 'technologies', 'image', 'link', 'featured', 'published', 'isDemo'], { $or: [{ published: true }, { published: { $exists: false } }] }, ['title', 'category', 'description', 'technologies']);
 content('testimonials', M.Testimonial, ['name', 'company', 'message', 'rating', 'isDemo'], {}, ['name', 'company', 'message']);
-content('careers', M.Career, ['title', 'location', 'type', 'description', 'open', 'isDemo'], { open: true }, ['title', 'location', 'type', 'description']);
+content('careers', M.Career, ['title', 'location', 'type', 'description', 'open', 'isDemo'], { open: true }, ['title']);
 
 // Forms: visitors submit, admin manages
 function forms(path, Model, fields) {
   router.post(`/${path}`, formLimit, path === 'applications' ? user : optionalAuth, async (req, res) => {
     const data = pick(req.body, fields);
     if (req.account?.role === 'user') data.user = req.account.id;
-    if (Model === M.Application && !(await M.Career.exists(mongoose.trusted({ _id: data.career, open: true, isDemo: { $ne: true } })))) return res.status(400).json({ message: 'Job is not open' });
+    if (Model === M.Application && !(await M.Career.exists(trustedFilter({ _id: data.career, open: true, isDemo: { $ne: true }, title: { $not: /^\[sample\]/i } })))) return res.status(400).json({ message: 'Job is not open' });
     const doc = await Model.create(data);
     const [notifications] = await Promise.all([sendFormEmails(path, doc)]);
     const result = { message: 'Submitted successfully', id: doc.id, notifications };
@@ -131,7 +141,7 @@ function forms(path, Model, fields) {
   });
   router.get(`/${path}`, admin, async (req, res) => {
     const statuses = Model.schema.path('status')?.enumValues || [];
-    const filter = wantsPagination(req) ? mongoose.trusted(buildListFilter({
+    const filter = wantsPagination(req) ? trustedFilter(buildListFilter({
       fields: ['name', 'email', 'phone', 'service', 'company', 'subject', 'details', 'message', 'coverLetter'],
       statuses,
     }, parseListOptions(req.query))) : {};
@@ -170,9 +180,9 @@ router.get('/admin/stats', admin, async (req, res) => {
   const [users, contacts, inquiries, blogs, projects, testimonials, applications] = await Promise.all([
     M.User.countDocuments(),
     M.Contact.countDocuments(),
-    M.Inquiry.countDocuments(mongoose.trusted({ isDemo: { $ne: true } })),
+    M.Inquiry.countDocuments(trustedFilter({ isDemo: { $ne: true } })),
     M.Blog.countDocuments({ published: true }),
-    M.Project.countDocuments(mongoose.trusted({ $or: [{ published: true }, { published: { $exists: false } }] })),
+    M.Project.countDocuments(trustedFilter({ $or: [{ published: true }, { published: { $exists: false } }] })),
     M.Testimonial.countDocuments(),
     M.Application.countDocuments(),
   ]);

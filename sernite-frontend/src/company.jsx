@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, notificationMessage, session } from './auth.js';
 import { isIllustrativeSample } from './contentLabels.js';
 import { editorialImages, industryImages, pageImages } from './visuals.js';
@@ -14,6 +14,26 @@ function useList(path) {
   }, [path]);
   return state;
 }
+const CAREER_PAGE_SIZE = 5;
+
+function useCareers(page, title) {
+  const [state, setState] = useState({ loading: true, items: [], total: 0, pages: 0 });
+  useEffect(() => {
+    let active = true;
+    const query = new URLSearchParams({ page: String(page), limit: String(CAREER_PAGE_SIZE) });
+    if (title) query.set('q', title);
+    api(`careers?${query}`)
+      .then((data) => {
+        if (active) setState({ ...data, loading: false });
+      })
+      .catch(() => {
+        if (active) setState({ loading: false, items: [], total: 0, pages: 0, error: true });
+      });
+    return () => { active = false; };
+  }, [page, title]);
+  return state;
+}
+
 const Status = ({ state, empty }) => <p role="status">{state.loading ? 'Loading…' : state.error ? 'Couldn’t load. Please refresh.' : !state.items.length ? empty : ''}</p>;
 const Cards = ({ items, className = 'info-grid', images = [] }) => <div className={className}>{items.map(([h, p], i) => <article key={h}>{images.length > 0 && <img src={images[i % images.length]} alt="" loading="lazy" />}<span>{String(i + 1).padStart(2, '0')}</span><h3>{h}</h3><p>{p}</p></article>)}</div>;
 const Page = ({ title, intro, children, eyebrow = 'Sernite company' }) => <><section className="inner-hero company-hero"><div className="company-hero-copy"><p className="eyebrow"><span />{eyebrow}</p><h1>{title}</h1><p>{intro}</p></div><div className="company-hero-visual"><img src={pageImages[title] || editorialImages[0]} alt="" fetchPriority="high" /><span>PEOPLE · PRODUCTS · PROGRESS</span></div></section><section className="content-section">{children}<div className="section-cta"><p>Have a project or partnership in mind?</p><Link className="button" to="/contact">Start a conversation <span>→</span></Link></div></section></>;
@@ -115,25 +135,36 @@ export const Portfolio = () => <Gallery key="portfolio" title="Our portfolio" in
 export const Projects = () => <Gallery key="projects" title="Our projects" intro="Browse all published projects by category." />;
 
 export function Careers() {
-  const state = useList('careers');
-  const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const [titleInput, setTitleInput] = useState('');
+  const [titleSearch, setTitleSearch] = useState('');
+  const state = useCareers(page, titleSearch);
   const [searchParams, setSearchParams] = useSearchParams();
   const [job, setJob] = useState(null);
   const [message, setMessage] = useState('');
+  const [loginPromptFor, setLoginPromptFor] = useState(null);
   const [applicationIsTracked, setApplicationIsTracked] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const requestedId = searchParams.get('apply');
-    const requestedJob = state.items.find((item) => item._id === requestedId && item.open !== false);
-    if (requestedJob && session().role === 'user' && job?._id !== requestedJob._id) setJob(requestedJob);
-  }, [job?._id, searchParams, state.items]);
+    if (!requestedId || session().role !== 'user' || job?._id === requestedId) return undefined;
+    let active = true;
+    api(`careers/${encodeURIComponent(requestedId)}`)
+      .then((requestedJob) => {
+        if (active && requestedJob.open !== false && !isIllustrativeSample(requestedJob)) setJob(requestedJob);
+      })
+      .catch(() => {
+        if (active) setMessage('That role is no longer available. Please browse the current openings.');
+      });
+    return () => { active = false; };
+  }, [job?._id, searchParams]);
 
   function startApplication(career) {
     if (session().role !== 'user') {
-      const intendedPath = `/careers?apply=${encodeURIComponent(career._id)}`;
-      navigate(`/login?next=${encodeURIComponent(intendedPath)}`);
+      setLoginPromptFor(career._id);
       return;
     }
+    setLoginPromptFor(null);
     setJob(career);
     setMessage('');
     setApplicationIsTracked(false);
@@ -157,13 +188,43 @@ export function Careers() {
       setBusy(false);
     }
   }
+  const jobs = state.items.filter((career) => !isIllustrativeSample(career));
+  function searchJobs(event) {
+    event.preventDefault();
+    setPage(1);
+    setTitleSearch(titleInput.trim());
+  }
+  function clearSearch() {
+    setTitleInput('');
+    setTitleSearch('');
+    setPage(1);
+  }
   return (
     <Page title="Careers" intro="See open roles and apply online.">
-      <Status state={state} empty="There are no open roles right now." />
-      <div className="careers-list">{state.items.map((c) => {
-        const demo = isIllustrativeSample(c);
-        return <article key={c._id}><div><p className="job-meta">{c.location} · {c.type}</p>{demo && <span className="sample-content-label">Illustrative demo · not a real vacancy</span>}<h3>{c.title}</h3><p>{c.description}</p></div><button className="button" disabled={demo} onClick={() => startApplication(c)}>{demo ? 'Sample role only' : session().role === 'user' ? 'Apply' : 'Sign in to apply'} {!demo && <span>→</span>}</button></article>;
+      <form className="career-search" onSubmit={searchJobs}>
+        <label htmlFor="career-title-search">Search open roles by title</label>
+        <div className="career-search-controls">
+          <input id="career-title-search" type="search" value={titleInput} onChange={(event) => setTitleInput(event.target.value)} placeholder="e.g. Product Designer" />
+          <button className="button" type="submit">Search roles <span>→</span></button>
+          {(titleInput || titleSearch) && <button className="career-search-clear" type="button" onClick={clearSearch}>Clear</button>}
+        </div>
+      </form>
+      <Status state={{ ...state, items: jobs }} empty={titleSearch ? 'No open roles match that title.' : 'There are no open roles right now.'} />
+      <div className="careers-list">{jobs.map((career) => {
+        const nextPath = `/careers?apply=${encodeURIComponent(career._id)}`;
+        return <article key={career._id}>
+          <div className="career-details"><p className="job-meta">{career.location} · {career.type}</p><h3>{career.title}</h3><p>{career.description}</p></div>
+          <div className="career-actions">
+            <button className="button" type="button" onClick={() => startApplication(career)}>{session().role === 'user' ? 'Apply' : 'Sign in to apply'} <span>→</span></button>
+            {loginPromptFor === career._id && <p className="career-login-prompt" role="status">Sign in with a user account to apply. <Link to={`/login?next=${encodeURIComponent(nextPath)}`}>Sign in</Link> or <Link to={`/register?next=${encodeURIComponent(nextPath)}`}>create an account</Link>.</p>}
+          </div>
+        </article>;
       })}</div>
+      {!state.loading && !state.error && state.pages > 1 && <nav className="career-pagination" aria-label="Career listings pagination">
+        <button type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>← Previous</button>
+        <span>Page {page} of {state.pages} · {state.total} open roles</span>
+        <button type="button" disabled={page >= state.pages} onClick={() => setPage((current) => current + 1)}>Next →</button>
+      </nav>}
       {job && (
         <form className="form-panel application-form" onSubmit={apply}>
           <p className="section-kicker">Application</p><h2>Apply for {job.title}</h2>
