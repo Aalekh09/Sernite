@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, notificationMessage, session } from './auth.js';
 import { isIllustrativeSample } from './contentLabels.js';
 import { editorialImages, industryImages, pageImages } from './visuals.js';
@@ -101,11 +101,86 @@ export const Industries = () => (
   </Page>
 );
 
-export const CaseStudies = () => (
-  <Page title="Case studies" intro="These are illustrative scenarios showing our approach. They are not past client work.">
-    <Cards className="case-study-grid" images={[industryImages[2].image, industryImages[0].image, industryImages[4].image]} items={[[ 'Retail stock mismatch', 'Problem: store and online stock disagree. Approach: one inventory service feeding both. Goal: fewer cancelled orders.'], ['Clinic appointment queues', 'Problem: bookings happen only by phone. Approach: online slots with reminders. Goal: shorter waits and fewer missed visits.'], ['Delivery visibility', 'Problem: customers call to ask where goods are. Approach: driver app and tracking page. Goal: fewer support calls.']]} />
-  </Page>
-);
+const caseStudyScenarios = [
+  {
+    slug: 'retail-stock-visibility',
+    title: 'Retail stock visibility',
+    sector: 'Commerce systems',
+    image: industryImages[2].image,
+    challenge: 'Store and online inventory can drift when sales channels rely on separate stock records. The scenario is to make availability clearer before an order is placed.',
+    role: 'Potential Sernite contribution: workflow discovery, inventory integration design, implementation and release testing.',
+    approach: ['Map inventory ownership and update timing across channels.', 'Define a shared stock service and rules for reservations and corrections.', 'Connect storefront and store workflows, then test edge cases such as returns and partial fulfillment.'],
+    measures: ['Order cancellations caused by stock mismatch', 'Time to reconcile inventory differences', 'Accuracy of available-to-promise stock'],
+  },
+  {
+    slug: 'clinic-appointment-access',
+    title: 'Clinic appointment access',
+    sector: 'Healthcare workflows',
+    image: industryImages[0].image,
+    challenge: 'When appointments are coordinated only by phone, patients and staff have limited visibility into available slots and changes.',
+    role: 'Potential Sernite contribution: service design, booking-flow development, reminder integration and accessibility review.',
+    approach: ['Document scheduling rules, user roles and privacy constraints.', 'Design a clear appointment flow with confirmation and change handling.', 'Integrate reminders and test common scheduling conflicts before release.'],
+    measures: ['Time required to find and confirm a slot', 'Missed appointment rate', 'Staff effort spent on scheduling calls'],
+  },
+  {
+    slug: 'delivery-status-visibility',
+    title: 'Delivery status visibility',
+    sector: 'Logistics operations',
+    image: industryImages[4].image,
+    challenge: 'Customers may need to contact support when delivery progress is unavailable or updates are delayed.',
+    role: 'Potential Sernite contribution: operations mapping, tracking interface, event integration and operational handover.',
+    approach: ['Identify reliable delivery events and the systems that produce them.', 'Define a customer-facing tracking view with clear, appropriately timed updates.', 'Test delayed, missing and out-of-order events alongside support workflows.'],
+    measures: ['Delivery-status support contacts', 'Freshness and completeness of tracking events', 'Time to resolve delivery exceptions'],
+  },
+];
+
+export function CaseStudies() {
+  return <Page title="Case studies" intro="Illustrative scenarios showing how we might approach common technology challenges. These are not past client engagements, and the measures below are not reported results.">
+    <div className="case-study-collection">{caseStudyScenarios.map((scenario, index) => <article className={`case-study-feature case-study-feature-${index + 1}`} key={scenario.slug}>
+      <Link to={`/case-studies/${scenario.slug}`} className="case-study-feature-image" aria-label={`Read the ${scenario.title} illustrative scenario`}><img src={scenario.image} alt="" loading="lazy" /><span>ILLUSTRATIVE SCENARIO / 0{index + 1}</span></Link>
+      <div className="case-study-feature-copy"><p className="section-kicker">{scenario.sector} · not client work</p><h2>{scenario.title}</h2><p>{scenario.challenge}</p><Link className="text-link" to={`/case-studies/${scenario.slug}`}>Explore the approach <span>→</span></Link></div>
+    </article>)}</div>
+  </Page>;
+}
+
+export function CaseStudyDetail() {
+  const { slug } = useParams();
+  const scenario = caseStudyScenarios.find((item) => item.slug === slug);
+  if (!scenario) return <Page title="Scenario not found" intro="This illustrative scenario is not available."><Link className="text-link" to="/case-studies">Back to case studies <span>→</span></Link></Page>;
+  return <Page title={scenario.title} intro={`${scenario.sector} / Illustrative scenario`}>
+    <article className="case-study-detail">
+      <p className="sample-content-label">Illustrative scenario · not past client work · no measured outcome is claimed</p>
+      <div className="case-study-detail-lead"><div><p className="section-kicker">The challenge</p><h2>Start with the operational problem.</h2><p>{scenario.challenge}</p></div><div><p className="section-kicker">Potential role</p><p>{scenario.role}</p></div></div>
+      <section><p className="section-kicker">A considered approach</p><div className="case-study-steps">{scenario.approach.map((step, index) => <article key={step}><span>0{index + 1}</span><p>{step}</p></article>)}</div></section>
+      <section className="case-study-measures"><div><p className="section-kicker">What to measure</p><h2>Agree outcomes before delivery.</h2><p>These are candidate evaluation measures, not results from an engagement. A real project would define the baseline and targets with its stakeholders.</p></div><ul>{scenario.measures.map((measure) => <li key={measure}>{measure}</li>)}</ul></section>
+      <Link className="button" to="/quote">Discuss a similar challenge <span>→</span></Link>
+    </article>
+  </Page>;
+}
+
+export function ProjectCaseStudy() {
+  const { id } = useParams();
+  const [state, setState] = useState({ loading: true });
+  useEffect(() => {
+    let active = true;
+    api(`projects/${id}`).then((item) => { if (active) setState({ item }); })
+      .catch((error) => { if (active) setState({ error: error.message }); });
+    return () => { active = false; };
+  }, [id]);
+  const item = state.item;
+  const complete = item && [item.challenge, item.role, item.approach, item.outcome].every((value) => value?.trim());
+  if (state.loading) return <Page title="Case study" intro="Loading the published project story."><p role="status">Loading case study…</p></Page>;
+  if (state.error || !complete) return <Page title="Case study unavailable" intro="This project does not have a complete, published case study."><Link className="text-link" to="/portfolio">Back to portfolio <span>→</span></Link></Page>;
+  return <Page title={item.title} intro={`${item.category} / Project case study`}>
+    <article className="case-study-detail">
+      {isIllustrativeSample(item) && <p className="sample-content-label">Illustrative demo · not client work · outcomes are not measured results</p>}
+      <div className="case-study-detail-lead"><div><p className="section-kicker">The challenge</p><h2>A business problem worth solving.</h2><p>{item.challenge}</p></div><div><p className="section-kicker">Sernite’s role</p><p>{item.role}</p></div></div>
+      <section><p className="section-kicker">Approach</p><p className="case-study-project-copy">{item.approach}</p></section>
+      <section className="case-study-measures"><div><p className="section-kicker">{isIllustrativeSample(item) ? 'Illustrative outcome target' : 'Verified outcome'}</p><h2>{isIllustrativeSample(item) ? 'A target to validate.' : 'What changed.'}</h2><p>{item.outcome}</p></div>{item.image && <img src={item.image} alt={item.title} loading="lazy" />}</section>
+      <Link className="button" to="/quote">Discuss a similar challenge <span>→</span></Link>
+    </article>
+  </Page>;
+}
 
 export const Team = () => (
   <Page title="Our team" intro="A project at Sernite brings these roles together.">
@@ -116,16 +191,27 @@ export const Team = () => (
 function Gallery({ title, intro, onlyFeatured }) {
   const state = useList('projects');
   const [category, setCategory] = useState('All');
+  const [search, setSearch] = useState('');
   const items = state.items.filter((p) => !onlyFeatured || p.featured);
-  const shown = items.filter((p) => category === 'All' || p.category === category);
+  const normalizedSearch = search.trim().toLowerCase();
+  const shown = items.filter((project) => (
+    (category === 'All' || project.category === category)
+    && (!normalizedSearch || [project.title, project.description, project.category, ...(project.technologies || [])].some((value) => value?.toLowerCase().includes(normalizedSearch)))
+  ));
   return (
     <Page title={title} intro={intro}>
-      <Status state={{ ...state, items: shown }} empty="No projects published yet." />
-      {items.length > 0 && <label className="filter-label">Category<select value={category} onChange={(e) => setCategory(e.target.value)}>{['All', ...new Set(items.map((p) => p.category))].map((c) => <option key={c}>{c}</option>)}</select></label>}
+      <Status state={state} empty="No projects published yet." />
+      {items.length > 0 && <div className="resource-filters portfolio-filters">
+        <label>Search projects<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title, capability, or technology" /></label>
+        <label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>{['All', ...new Set(items.map((p) => p.category).filter(Boolean))].map((c) => <option key={c}>{c}</option>)}</select></label>
+        <p role="status">{shown.length} of {items.length} projects</p>
+      </div>}
+      {!state.loading && !state.error && items.length > 0 && !shown.length && <p className="resource-empty" role="status">No projects match those filters. Try another search or category.</p>}
       <div className="project-grid">{shown.map((p, i) => (
         <article className="project-card" key={p._id}>
           <div className="project-visual"><img src={p.image || editorialImages[i % editorialImages.length]} alt={p.title} loading="lazy" /><span className="project-visual-index">{String(i + 1).padStart(2, '0')}</span><strong>{p.category || 'Digital product'}</strong></div>
           <div className="project-copy"><p>{p.category}</p>{isIllustrativeSample(p) && <span className="sample-content-label">Illustrative demo · not client work</span>}<h3>{p.title}</h3><p>{p.description}</p><small>{p.technologies?.join(' · ')}</small>{p.link && <a href={p.link} target="_blank" rel="noreferrer">View project ↗</a>}</div>
+            {p.challenge && p.role && p.approach && p.outcome && <Link className="project-case-study-link" to={`/case-studies/project/${p._id}`}>Read case study <span>→</span></Link>}
         </article>
       ))}</div>
     </Page>

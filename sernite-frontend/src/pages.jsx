@@ -34,7 +34,7 @@ function Records({ path, title, field, kicker, to, action }) {
   );
 }
 
-const ServiceList = ({ layout = 'grid' }) => {
+const ServiceList = ({ layout = 'grid', items = services }) => {
   const railRef = useRef(null);
   const [canScroll, setCanScroll] = useState({ previous: false, next: false });
 
@@ -66,14 +66,14 @@ const ServiceList = ({ layout = 'grid' }) => {
   if (layout === 'rail') return (
     <div className="service-rail-shell">
       <div className="service-rail-controls">
-        <span>01 — {String(services.length).padStart(2, '0')} / SERVICES</span>
+        <span>01 — {String(items.length).padStart(2, '0')} / SERVICES</span>
         <div>
           <button type="button" aria-label="Previous services" disabled={!canScroll.previous} onClick={() => moveRail(-1)}>←</button>
           <button type="button" aria-label="Next services" disabled={!canScroll.next} onClick={() => moveRail(1)}>→</button>
         </div>
       </div>
       <div className="service-rail-track" ref={railRef} role="region" aria-label="Browse Sernite services" tabIndex={0}>
-        {services.map((s, index) => <Link className="service-card service-rail-card" key={s.slug} to={`/services/${s.slug}`}>
+        {items.map((s, index) => <Link className="service-card service-rail-card" key={s.slug} to={`/services/${s.slug}`}>
           <span className="service-card-visual"><img src={serviceImages[s.slug]} alt="" loading="lazy" /><span className="service-number">{String(index + 1).padStart(2, '0')}</span></span>
           <span className="service-card-copy"><strong>{s.name}</strong><span>{s.problem.split('. ')[0]}.</span></span>
           <span className="service-rail-arrow" aria-hidden="true">↗</span>
@@ -82,7 +82,7 @@ const ServiceList = ({ layout = 'grid' }) => {
     </div>
   );
 
-  return <div className="service-grid service-directory-grid">{services.map((s, index) => <Link className="service-card service-directory-card" key={s.slug} to={`/services/${s.slug}`}>
+  return <div className="service-grid service-directory-grid">{items.map((s, index) => <Link className="service-card service-directory-card" key={s.slug} to={`/services/${s.slug}`}>
     <span className="service-directory-top"><span className="service-number">{String(index + 1).padStart(2, '0')}</span><span className="service-directory-icon"><img src={serviceImages[s.slug]} alt="" loading="lazy" /></span></span>
     <strong>{s.name}</strong><span className="service-directory-description">{s.problem}</span>
     <span className="service-directory-link">Explore service <i aria-hidden="true">→</i></span>
@@ -189,7 +189,28 @@ const servicePrinciples = [
   ['04', 'Long-term support', 'We help teams maintain, improve and scale what we build.'],
 ];
 
-export const Services = () => (
+const serviceTopic = (slug) => ({
+  'android-app-development': 'Mobile',
+  'ios-app-development': 'Mobile',
+  'mobile-app-development': 'Mobile',
+  'cloud-computing': 'Cloud & data',
+  'ai-machine-learning': 'Cloud & data',
+  'ui-ux-design': 'Product design',
+  'ecommerce-development': 'Commerce',
+  'crm-erp-development': 'Business systems',
+  'software-development': 'Business systems',
+})[slug] || 'Web';
+
+export function Services() {
+  const [query, setQuery] = useState('');
+  const [topic, setTopic] = useState('All');
+  const normalizedQuery = query.trim().toLowerCase();
+  const topics = [...new Set(services.map((service) => serviceTopic(service.slug)))].sort();
+  const visibleServices = services.filter((service) => (
+    (topic === 'All' || serviceTopic(service.slug) === topic)
+    && (!normalizedQuery || `${service.name} ${service.problem} ${service.features.join(' ')} ${serviceTopic(service.slug)}`.toLowerCase().includes(normalizedQuery))
+  ));
+  return (
   <>
     <section className="services-page-hero">
       <div className="services-page-hero-inner">
@@ -212,7 +233,13 @@ export const Services = () => (
 
     <section className="content-section services-catalog" id="service-catalog">
       <div className="services-catalog-heading"><div><p className="section-kicker">Explore our capabilities</p><h2>The right expertise for what comes next.</h2></div><p>Choose a service to see what it can solve, how we work and what you can expect.</p></div>
-      <ServiceList />
+      <div className="service-discovery">
+        <label>Find a service<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search capabilities or challenges" /></label>
+        <label>Topic<select value={topic} onChange={(event) => setTopic(event.target.value)}><option>All</option>{topics.map((item) => <option key={item}>{item}</option>)}</select></label>
+        <p role="status">{visibleServices.length} of {services.length} services</p>
+        <Link className="text-link" to="/project-fit">Not sure where to start? Try the project-fit guide <span>→</span></Link>
+      </div>
+      {visibleServices.length ? <ServiceList items={visibleServices} /> : <p className="resource-empty" role="status">No services match that search. Try another term.</p>}
     </section>
 
     <section className="content-section services-process-section">
@@ -233,7 +260,50 @@ export const Services = () => (
 
     <section className="services-page-cta"><div><p className="section-kicker light">Start with a conversation</p><h2>Have a project in mind?</h2><p>Let’s discuss your requirements and explore a practical next step for your business.</p></div><div><Link className="button button-light" to="/quote">Discuss your project <span>→</span></Link><Link className="services-contact-link" to="/contact">Contact our team</Link></div></section>
   </>
-);
+  );
+}
+
+const fitGoals = [
+  { value: 'new-product', label: 'Build a website, app or digital product', services: ['web-development', 'mobile-app-development', 'ui-ux-design'] },
+  { value: 'business-software', label: 'Replace manual work with business software', services: ['software-development', 'crm-erp-development'] },
+  { value: 'existing-system', label: 'Improve or connect an existing system', services: ['software-development', 'cloud-computing', 'crm-erp-development'] },
+  { value: 'commerce', label: 'Launch or improve online sales', services: ['ecommerce-development', 'web-development'] },
+  { value: 'data-ai', label: 'Explore data, AI or automation', services: ['ai-machine-learning', 'software-development'] },
+  { value: 'not-sure', label: 'I’m still defining the problem', services: ['ui-ux-design', 'software-development'] },
+];
+
+const fitStages = [
+  ['planning', 'We are still shaping the idea'],
+  ['building', 'We are ready to build'],
+  ['improving', 'We have something to improve'],
+];
+
+export function ProjectFitGuide() {
+  const [goal, setGoal] = useState('');
+  const [stage, setStage] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const recommendations = submitted
+    ? services.filter((service) => fitGoals.find((option) => option.value === goal)?.services.includes(service.slug))
+    : [];
+  return <section className="project-fit-page">
+    <header className="project-fit-heading"><p className="eyebrow"><span />Project fit / A starting point</p><h1>Find a useful place to start.</h1><p>This short guide connects your goal to relevant Sernite capabilities. It is not a proposal, scope or estimate.</p></header>
+    <div className="project-fit-grid">
+      <form className="project-fit-form" onSubmit={(event) => { event.preventDefault(); setSubmitted(true); }}>
+        <fieldset><legend><span>01</span> What are you trying to accomplish?</legend>{fitGoals.map((option) => <label className="fit-choice" key={option.value}><input type="radio" name="goal" value={option.value} required checked={goal === option.value} onChange={() => { setGoal(option.value); setSubmitted(false); }} /><span>{option.label}</span></label>)}</fieldset>
+        <fieldset><legend><span>02</span> Where are you in the process?</legend>{fitStages.map(([value, label]) => <label className="fit-choice" key={value}><input type="radio" name="stage" value={value} required checked={stage === value} onChange={() => { setStage(value); setSubmitted(false); }} /><span>{label}</span></label>)}</fieldset>
+        <button className="button" type="submit">See relevant services <span>→</span></button>
+      </form>
+      <aside className="project-fit-results" aria-live="polite">
+        {!submitted ? <><p className="section-kicker">A practical guide, not a sales quiz</p><h2>Start with the problem—not a package.</h2><p>Your choices help narrow the capabilities worth exploring. The right approach still depends on your constraints, users and existing systems.</p></> : <>
+          <p className="section-kicker">Based on your selections</p><h2>{recommendations.length ? 'Capabilities to explore' : 'Let’s start with a conversation'}</h2><p>{fitStages.find(([value]) => value === stage)?.[1]}. These services may be relevant; our team can help clarify the scope.</p>
+          <div className="fit-recommendations">{recommendations.map((service) => <Link to={`/services/${service.slug}`} key={service.slug}><span>{service.name}</span><i aria-hidden="true">↗</i></Link>)}</div>
+          <Link className="button" to="/quote">Share a project brief <span>→</span></Link>
+        </>}
+        <p className="project-fit-note">Recommendations are based only on the information selected here. No project outcome or price is implied.</p>
+      </aside>
+    </div>
+  </section>;
+}
 
 const relatedTerms = {
   'web-development': ['web', 'website', 'frontend', 'react'],

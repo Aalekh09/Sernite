@@ -25,3 +25,21 @@ test('career applications reject anonymous submissions before reaching persisten
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 });
+
+test('consultation request lists require their respective authentication', async () => {
+  const app = express();
+  app.use(express.json());
+  app.use('/api', routes);
+  const server = app.listen(0);
+  await once(server, 'listening');
+
+  try {
+    const base = `http://127.0.0.1:${server.address().port}/api/meeting-requests`;
+    const ownerList = await fetch(`${base}/mine`);
+    const adminList = await fetch(base);
+    assert.equal(ownerList.status, 401);
+    assert.equal(adminList.status, 401);
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});

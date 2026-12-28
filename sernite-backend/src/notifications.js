@@ -36,6 +36,7 @@ export async function sendSubmissionEmails({ kind, record, career, clientUrl }) 
   const teamEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL;
   const recordType = kind === 'inquiries' ? 'quote request'
     : kind === 'applications' ? 'career application'
+      : kind === 'meeting-requests' ? 'consultation request'
       : 'contact message';
   const subject = `New ${recordType} submitted to Sernite`;
   const details = [
@@ -44,8 +45,12 @@ export async function sendSubmissionEmails({ kind, record, career, clientUrl }) 
     record.service && `Service: ${record.service}`,
     record.subject && `Subject: ${record.subject}`,
     career && `Role: ${career.title}`,
+    record.preferredDate && `Preferred date: ${record.preferredDate}`,
+    record.preferredTime && `Preferred time: ${record.preferredTime}`,
+    record.timezone && `Timezone: ${record.timezone}`,
     record.details && `Details: ${record.details}`,
     record.message && `Message: ${record.message}`,
+    record.topics && `Topics: ${record.topics}`,
     record.coverLetter && `Cover letter: ${record.coverLetter}`,
   ].filter(Boolean).join('\n\n');
   const [team, submitter] = await Promise.all([
@@ -60,17 +65,24 @@ export async function sendSubmissionEmails({ kind, record, career, clientUrl }) 
 }
 
 export async function sendStatusEmail({ kind, record, career, status, clientUrl }) {
-  const subject = `Update on your ${kind === 'applications' ? 'career application' : 'request'}`;
+  const recordType = kind === 'applications' ? 'career application'
+    : kind === 'meeting-requests' ? 'consultation request'
+      : kind === 'inquiries' ? 'project inquiry'
+        : 'contact request';
+  const subject = `Update on your ${recordType}`;
   const result = await sendEmail({
     to: record.email,
     subject,
     text: [
       `Hello ${record.name},`,
       '',
-      `The status of your ${kind === 'applications' ? `application for ${career?.title || 'a role'}` : record.service || record.subject || 'request'} has been updated to: ${status}.`,
+      `The status of your ${kind === 'applications' ? `application for ${career?.title || 'a role'}` : recordType} is now: ${status}.`,
+      record.preferredDate && `Preferred consultation time: ${record.preferredDate} at ${record.preferredTime} (${record.timezone}).`,
+      record.statusHistory?.at(-1)?.note && `Update: ${record.statusHistory.at(-1).note}`,
+      record.nextStep && `Next step: ${record.nextStep}`,
       '',
       `Sign in to your Sernite workspace for the latest update: ${clientUrl}/login`,
-    ].join('\n'),
+    ].filter(Boolean).join('\n'),
   });
   return result.status;
 }

@@ -18,22 +18,28 @@ The frontend is deployed to Vercel, the backend to Render, and persistent applic
 
 - Responsive homepage, service pages, company information, portfolio and project listings.
 - Published blog articles, testimonials, FAQs and open career listings.
-- Contact and quote-request forms.
+- Search and topic filters for services, articles, FAQs and portfolio projects.
+- Project-fit guide and a multi-step project brief.
+- Detailed case-study pages for projects with complete editorial fields; illustrative scenarios are clearly identified and do not claim client results.
+- Contact, quote-request and consultation-request forms. Consultation times are preferences and are not confirmed until the team replies.
 - Career application form with resume link and cover letter fields.
 - Career applications require a signed-in user account and return to the selected role after sign-in.
 
 ### Client workspace
 
 - User registration and sign-in.
-- A private dashboard for the user's own quote requests and their statuses.
+- A private dashboard for the user's own quote requests, status history, milestones, next steps and shared resource links.
+- Consultation request status and preferred date/time in the user's timezone.
 - A **My applications** section for career applications submitted while signed in, including the applied role and latest review status.
 - A dashboard link shown after a signed-in career application is submitted.
 
 ### Admin workspace
 
 - Admin sign-in and role-protected dashboard.
-- Manage website content, including articles, projects, testimonials and career listings.
-- Review incoming quote requests and career applications, update statuses, view submission details and delete records.
+- Manage and preview website content, including draft/published articles, projects, testimonials and career listings.
+- Add project case-study details; outcomes should only be published after verification.
+- Review contact and quote requests in a status pipeline, assign a contact label, update the client workspace, and manage consultation requests.
+- Review career applications, update statuses, view submission details and delete records.
 - Application records show the job title, location and type.
 - Search and status filters are applied by the API; status changes update the UI and notify the submitter by email when SMTP is configured.
 
@@ -131,7 +137,7 @@ The API sends submission confirmations, team alerts, status updates, and passwor
 
 ## Tests
 
-Run `npm test` from each application directory. Backend tests cover pagination/filter helpers and the anonymous career-application route contract; frontend tests cover article formatting, sample labels, and sign-in error handling.
+Run `npm test` from each application directory. Backend tests cover pagination/filter helpers, inquiry resource validation, consultation request validation and route access; frontend tests cover article formatting, sample labels, and sign-in error handling.
 
 ## API documentation
 

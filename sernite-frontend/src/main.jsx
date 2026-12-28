@@ -1,9 +1,9 @@
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from './Layout.jsx';
-import { Home, Services, Service, Contact, NotFound } from './pages.jsx';
-import { About, Industries, Portfolio, CaseStudies, Projects, Team, Careers } from './company.jsx';
-import { Blog, BlogDetails, Testimonials, Faq, Quote } from './extra.jsx';
+import { Home, Services, Service, Contact, NotFound, ProjectFitGuide } from './pages.jsx';
+import { About, Industries, Portfolio, CaseStudies, CaseStudyDetail, ProjectCaseStudy, Projects, Team, Careers } from './company.jsx';
+import { Blog, BlogDetails, Testimonials, Faq, Quote, Consultation } from './extra.jsx';
 import { Protected, Register, Login, PasswordReset, UserDashboard, AdminDashboard, ContentPreview } from './account.jsx';
 import './styles.css';
 
@@ -28,10 +28,14 @@ createRoot(document.getElementById('root')).render(
         <Route path="/testimonials" element={<Testimonials />} />
         <Route path="/faq" element={<Faq />} />
         <Route path="/quote" element={<Quote />} />
+        <Route path="/consultation" element={<Consultation />} />
+        <Route path="/project-fit" element={<ProjectFitGuide />} />
         <Route path="/about" element={<About />} />
         <Route path="/industries" element={<Industries />} />
         <Route path="/portfolio" element={<Portfolio />} />
         <Route path="/case-studies" element={<CaseStudies />} />
+        <Route path="/case-studies/project/:id" element={<ProjectCaseStudy />} />
+        <Route path="/case-studies/:slug" element={<CaseStudyDetail />} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/team" element={<Team />} />
         <Route path="/careers" element={<Careers />} />

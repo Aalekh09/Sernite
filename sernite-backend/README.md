@@ -20,15 +20,19 @@ All routes are under `/api`. Protected routes require `Authorization: Bearer <to
 | `GET /auth/me` | Signed-in user or admin |
 | `GET /blogs`, `/projects`, `/testimonials`, `/careers` (and `GET /:id`) | Public |
 | `POST /blogs`, `/projects`, `/testimonials`, `/careers`; `PUT /:id`; `DELETE /:id` | Admin |
-| `POST /contacts`, `/inquiries` | Public; optional user token |
+| `POST /contacts`, `/inquiries`, `/meeting-requests` | Public; optional user token |
 | `POST /applications` | Signed-in user |
-| `GET /contacts`, `/inquiries`, `/applications` and `GET /:id` | Admin |
-| `PATCH /:id` (status), `DELETE /:id` on contacts, inquiries and applications | Admin |
+| `GET /contacts`, `/inquiries`, `/applications`, `/meeting-requests` and `GET /:id` | Admin |
+| `PATCH /:id` (status), `DELETE /:id` on contacts, inquiries, applications and meeting requests | Admin |
 | `GET /inquiries/mine` | User; only their own quote requests |
 | `GET /applications/mine` | User; only their own applications, with the career title, location and type |
+| `GET /meeting-requests/mine` | User; only their own consultation requests |
 | `GET /admin/stats` | Admin |
 
 Career applications require a valid user token, are linked to that account, and appear in `/applications/mine`.
+Quote requests submitted while signed in are linked to that account. Admins can update their status, assigned contact, next step, milestones and HTTPS shared-resource links; client-visible updates are recorded in the request history.
+Consultation requests store a preferred local date, time and timezone. They are requests only, not confirmed calendar reservations; admins update the status after coordinating with the submitter.
 Public career listings hide demo roles and support `page`, `limit`, and title search through `q`.
 
 Admin list endpoints accept `page`, `limit` (maximum 100), `q`, and `status` query parameters and return `{ items, total, page, limit, pages }`. Requests without those parameters keep the existing array response. Project content now has an explicit `published` flag; existing records without the field remain public until an admin changes their visibility.
+Projects may include optional case-study fields (`challenge`, `role`, `approach`, and `outcome`). The public detail page is available only when all four fields are present on a published project. Publish outcome claims only after verification. Testimonials support drafts; older records without a `published` field remain visible.

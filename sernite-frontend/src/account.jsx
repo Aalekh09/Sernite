@@ -125,6 +125,7 @@ function WorkspaceSidebar({ role, active }) {
     ? [
         ['overview', 'Overview', '/admin'],
         ['inquiries', 'Inquiries', '/admin/inquiries'],
+    ['meetings', 'Consultations', '/admin?section=meetings'],
         ['blogs', 'Articles', '/admin?section=blogs'],
         ['projects', 'Projects', '/admin?section=projects'],
         ['testimonials', 'Testimonials', '/admin?section=testimonials'],
@@ -136,9 +137,11 @@ function WorkspaceSidebar({ role, active }) {
         ['requests', 'My requests', '/dashboard#requests'],
         ['applications', 'My applications', '/dashboard#career-applications'],
         ['quote', 'New project', '/quote'],
+        ['meetings', 'Consultations', '/dashboard#meetings'],
+        ['fit', 'Project-fit guide', '/project-fit'],
         ['contact', 'Contact team', '/contact'],
       ];
-  const primaryItems = items.slice(0, isAdmin ? 2 : 3);
+  const primaryItems = items.slice(0, isAdmin ? 3 : 3);
   const secondaryItems = items.slice(primaryItems.length);
   const renderItems = (entries) => entries.map(([key, label, to]) => <Link className={active === key ? 'active' : ''} aria-current={active === key ? 'page' : undefined} key={key} to={to} onClick={() => setMobileNavOpen(false)}><span>{label}</span><i>↗</i></Link>);
   return (
@@ -167,13 +170,16 @@ export function UserDashboard() {
   const [me] = useApi('auth/me');
   const [mine] = useApi('inquiries/mine');
   const [applications] = useApi('applications/mine');
+  const [meetings] = useApi('meeting-requests/mine');
   const { hash } = useLocation();
   const requests = mine.data || [];
   const careerApplications = applications.data || [];
+  const consultationRequests = meetings.data || [];
   const activeRequests = requests.filter((request) => !['closed', 'rejected'].includes(request.status)).length;
   const closedRequests = requests.filter((request) => ['closed', 'rejected'].includes(request.status)).length;
   const activeNavigationItem = hash === '#requests' ? 'requests'
     : hash === '#career-applications' ? 'applications'
+      : hash === '#meetings' ? 'meetings'
       : 'overview';
   return (
     <section className="dashboard-layout user-dashboard workspace-page">
@@ -196,7 +202,15 @@ export function UserDashboard() {
             {!mine.loading && !mine.error && !requests.length && <div className="dashboard-empty"><span className="empty-icon">＋</span><h3>Your next project starts here.</h3><p>Send us a short brief and we’ll follow up to understand what you need.</p><Link className="button" to="/quote">Create your first request <span>→</span></Link></div>}
             {!!requests.length && <div className="request-list">{requests.map((q) => <article className="request-row" key={q._id}>
               <span className="request-indicator" />
-              <div className="request-summary"><h3>{q.service}</h3><p>{q.details}</p></div>
+              <div className="request-summary">
+                <h3>{q.service}</h3><p>{q.details}</p>
+                {(q.budget || q.timeline) && <small className="request-planning-meta">{[q.budget && `Budget: ${q.budget}`, q.timeline && `Timeline: ${q.timeline}`].filter(Boolean).join(' · ')}</small>}
+                {q.assignedTo && <p className="client-update-label">Sernite contact: <strong>{q.assignedTo}</strong></p>}
+                {q.nextStep && <div className="client-next-step"><span>Next step</span><p>{q.nextStep}</p></div>}
+                {!!q.milestones?.length && <div className="client-milestones"><span>Project milestones</span><ul>{q.milestones.map((milestone, index) => <li key={`${milestone.title}-${index}`}><i className={`milestone-mark milestone-${milestone.status}`} aria-hidden="true" /><span>{milestone.title}</span><small>{milestone.dueDate || milestone.status}</small></li>)}</ul></div>}
+                {!!q.sharedFiles?.length && <div className="client-shared-files"><span>Shared resources</span><ul>{q.sharedFiles.map((file, index) => <li key={`${file.url}-${index}`}><a href={file.url} target="_blank" rel="noreferrer">{file.label} <span aria-hidden="true">↗</span></a></li>)}</ul></div>}
+                {!!q.statusHistory?.length && <details className="client-update-history"><summary>Update history ({q.statusHistory.length})</summary><ol>{[...q.statusHistory].reverse().map((update, index) => <li key={`${update.at || update.status}-${index}`}><span>{update.note || update.status}</span><small>{update.at ? new Date(update.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</small></li>)}</ol></details>}
+              </div>
               <div className="request-meta"><span className={`status status-${(q.status || 'new').toLowerCase().replace(/[^a-z0-9-]/g, '')}`}>{q.status || 'new'}</span><small>{q.updatedAt && q.createdAt && new Date(q.updatedAt) > new Date(q.createdAt) ? `Updated ${new Date(q.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Request received'}</small></div>
             </article>)}</div>}
           </section>
@@ -217,8 +231,14 @@ export function UserDashboard() {
               </article>;
             })}</div>}
           </section>
+          <section className="requests-panel consultation-requests-panel" id="meetings">
+            <div className="requests-panel-head"><div><p className="section-kicker">Consultations</p><h2>Your meeting requests</h2></div><Link className="text-link" to="/consultation">Request a time <span>→</span></Link></div>
+            {(meetings.loading || meetings.error) && <Note state={meetings} />}
+            {!meetings.loading && !meetings.error && !consultationRequests.length && <div className="dashboard-empty"><span className="empty-icon">◷</span><h3>No consultation requests yet.</h3><p>Share a preferred time and our team will confirm availability by email.</p><Link className="button" to="/consultation">Request a consultation <span>→</span></Link></div>}
+            {!!consultationRequests.length && <div className="request-list">{consultationRequests.map((meeting) => <article className="request-row meeting-request-row" key={meeting._id}><span className="request-indicator" /><div className="request-summary"><h3>{new Date(`${meeting.preferredDate}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })} · {meeting.preferredTime}</h3><p>{meeting.timezone}</p>{meeting.topics && <p>{meeting.topics}</p>}<small>Preferred time only; confirmed after Sernite replies.</small></div><div className="request-meta"><span className={`status status-${meeting.status || 'requested'}`}>{meeting.status || 'requested'}</span><small>{meeting.createdAt ? `Requested ${new Date(meeting.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Request received'}</small></div></article>)}</div>}
+          </section>
         </div>
-        <aside className="dashboard-support-card"><span className="support-symbol">S.</span><p className="section-kicker light">Need a hand?</p><h2>Good work starts with a good conversation.</h2><p>Have a question or a new idea? Our team is one message away.</p><Link to="/contact">Contact the team <span>→</span></Link></aside>
+        <aside className="dashboard-support-card"><span className="support-symbol">S.</span><p className="section-kicker light">Need a hand?</p><h2>Good work starts with a good conversation.</h2><p>Have a question or a new idea? Our team is one message away.</p><Link to="/consultation">Request a conversation <span>→</span></Link><Link to="/contact">Send a message <span>→</span></Link></aside>
       </div>
       </div>
     </section>
@@ -228,8 +248,8 @@ export function UserDashboard() {
 // [name, label, type]
 const types = {
   blogs: [['title', 'Title'], ['category', 'Category'], ['excerpt', 'Excerpt'], ['content', 'Content (use ## headings, ### subheadings, and - bullets)', 'textarea'], ['image', 'Image URL'], ['author', 'Author'], ['published', 'Published', 'checkbox'], ['isDemo', 'Illustrative demo content', 'checkbox']],
-  projects: [['title', 'Title'], ['category', 'Category'], ['description', 'Description', 'textarea'], ['technologies', 'Technologies (comma separated)'], ['image', 'Image URL'], ['link', 'Project URL'], ['featured', 'Featured', 'checkbox'], ['published', 'Published', 'checkbox'], ['isDemo', 'Illustrative demo content', 'checkbox']],
-  testimonials: [['name', 'Name'], ['company', 'Company'], ['message', 'Message', 'textarea'], ['rating', 'Rating (1-5)', 'number'], ['isDemo', 'Illustrative demo content', 'checkbox']],
+  projects: [['title', 'Title'], ['category', 'Category'], ['description', 'Description', 'textarea'], ['challenge', 'Case study: challenge', 'textarea'], ['role', 'Case study: Sernite role', 'textarea'], ['approach', 'Case study: approach', 'textarea'], ['outcome', 'Case study: verified outcome (publish only when verified)', 'textarea'], ['technologies', 'Technologies (comma separated)'], ['image', 'Image URL'], ['link', 'Project URL'], ['featured', 'Featured', 'checkbox'], ['published', 'Published', 'checkbox'], ['isDemo', 'Illustrative demo content', 'checkbox']],
+  testimonials: [['name', 'Name'], ['company', 'Company'], ['message', 'Message', 'textarea'], ['rating', 'Rating (1-5)', 'number'], ['published', 'Published', 'checkbox'], ['isDemo', 'Illustrative demo content', 'checkbox']],
   careers: [['title', 'Job title'], ['location', 'Location'], ['type', 'Job type'], ['description', 'Description', 'textarea'], ['open', 'Open', 'checkbox'], ['isDemo', 'Illustrative demo content', 'checkbox']],
 };
 
@@ -295,8 +315,8 @@ function Manager({ path }) {
         <div className="editor-heading"><h3>{editing ? 'Edit entry' : 'Create a new entry'}</h3><p>{editing ? 'Update the details below and save your changes.' : 'Add a new item to your Sernite website.'}</p></div>
         {fields.map(([n, label, t = 'text']) => (
           <label className={t === 'textarea' ? 'editor-field-wide' : t === 'checkbox' ? 'editor-checkbox' : ''} key={n}>{label}{t === 'textarea'
-            ? <textarea name={n} rows="4" required defaultValue={editing?.[n]} />
-            : <input name={n} type={t} min="1" max={t === 'number' ? 5 : undefined} required={n === 'title' || n === 'name' || n === 'category' || n === 'location'} defaultValue={editing?.[n]} defaultChecked={editing ? editing[n] : n === 'open' || n === 'published'} />}</label>
+            ? <textarea name={n} rows="4" required={['content', 'description', 'message'].includes(n)} defaultValue={editing?.[n]} />
+            : <input name={n} type={t} min="1" max={t === 'number' ? 5 : undefined} required={n === 'title' || n === 'name' || n === 'category' || n === 'location'} defaultValue={editing?.[n]} defaultChecked={editing ? (editing[n] ?? (n === 'published' && (path === 'projects' || path === 'testimonials') || n === 'open' && path === 'careers')) : n === 'open' || n === 'published'} />}</label>
         ))}
         <div className="editor-actions"><button className="button">Save entry <span>→</span></button>{editing && <button className="tab" type="button" onClick={() => setEditing(null)}>Cancel</button>}</div>
       </form>
@@ -313,18 +333,22 @@ function Manager({ path }) {
             <tbody>{records.map((item) => {
               const recordStatus = path === 'blogs' ? (item.published ? 'Published' : 'Draft')
                 : path === 'projects' ? (item.published === false ? 'Draft' : item.featured ? 'Featured' : 'Standard')
-                  : path === 'testimonials' ? (item.rating ? `${item.rating} / 5 rating` : 'No rating')
+                  : path === 'testimonials' ? `${item.published === false ? 'Draft' : 'Published'}${item.rating ? ` · ${item.rating}/5` : ''}`
                     : (item.open ? 'Open' : 'Closed');
-              const statusActive = path === 'blogs' ? item.published : path === 'projects' ? item.published !== false : path === 'careers' ? item.open : false;
+              const statusActive = path === 'blogs' ? item.published : path === 'projects' || path === 'testimonials' ? item.published !== false : path === 'careers' ? item.open : false;
               const context = path === 'testimonials' ? item.company : path === 'careers' ? [item.location, item.type].filter(Boolean).join(' · ') : item.category;
               const summary = path === 'blogs' ? item.excerpt : path === 'projects' ? item.description : path === 'testimonials' ? item.message : item.description;
+              const publishField = path === 'careers' ? 'open' : 'published';
+              const isPublishable = ['blogs', 'projects', 'testimonials', 'careers'].includes(path);
+              const isPublished = path === 'careers' ? Boolean(item.open) : item.published !== false;
               return <tr key={item._id}>
                 <td data-label="Record"><div className="admin-table-record"><strong>{item.title || item.name}{isIllustrativeSample(item) && <span className="sample-content-label">Demo</span>}</strong><small>{summary || (path === 'projects' ? item.technologies?.join(' · ') : '') || '—'}</small></div></td>
                 <td data-label="Category / context">{context || '—'}</td>
                 <td data-label="Status"><span className={`admin-table-badge${statusActive ? ' is-active' : ''}`}>{recordStatus}</span></td>
                 <td data-label="Actions"><div className="admin-table-actions">
-                  <Link className="admin-table-action" to={`/admin/content/${path}/${item._id}`}>View</Link>
+                  <Link className="admin-table-action" to={`/admin/content/${path}/${item._id}`}>Preview</Link>
                   <button type="button" className="admin-table-action" onClick={() => setEditing(item)}>Edit</button>
+                  {isPublishable && <button type="button" className="admin-table-action" onClick={() => run(() => api(`${path}/${item._id}`, 'PUT', { ...item, [publishField]: !isPublished }), `${isPublished ? 'Unpublished' : 'Published'}.`)}>{isPublished ? 'Unpublish' : 'Publish'}</button>}
                   <button type="button" className="admin-table-action is-danger" onClick={() => window.confirm('Delete this record?') && run(() => api(`${path}/${item._id}`, 'DELETE'), 'Deleted.')}>Delete</button>
                 </div></td>
               </tr>;
@@ -344,6 +368,8 @@ export function ContentPreview() {
   const item = state.data;
   const heading = { blogs: 'Article', projects: 'Project', testimonials: 'Testimonial', careers: 'Career listing' }[type] || 'Saved content';
   const image = item?.image || editorialImages[0];
+  const isPublished = type === 'careers' ? Boolean(item?.open) : type === 'blogs' ? Boolean(item?.published) : item?.published !== false;
+  const publishLabel = type === 'careers' ? isPublished ? 'Open role' : 'Closed role' : isPublished ? 'Published' : 'Draft';
   return (
     <section className="dashboard-layout workspace-page content-preview-page">
       <WorkspaceSidebar role="admin" active={validType ? type : 'overview'} />
@@ -359,18 +385,71 @@ export function ContentPreview() {
             <p className="content-preview-meta">{[item.author, item.company, item.location, item.type, item.createdAt && new Date(item.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })].filter(Boolean).join(' · ')}</p>
             {item.excerpt && <p className="content-preview-excerpt">{item.excerpt}</p>}
             {item.description && <p className="content-preview-excerpt">{item.description}</p>}
+            {item.challenge && <section><h2>Challenge</h2><p>{item.challenge}</p></section>}
+            {item.role && <section><h2>Sernite’s role</h2><p>{item.role}</p></section>}
+            {item.approach && <section><h2>Approach</h2><p>{item.approach}</p></section>}
+            {item.outcome && <section><h2>{isIllustrativeSample(item) ? 'Illustrative outcome target' : 'Verified outcome'}</h2><p>{item.outcome}</p></section>}
             {item.message && <blockquote>{item.message}</blockquote>}
             {item.content && <div className="content-preview-text">{parseArticleContent(item.content).map((block, index) => block.type === 'heading' ? <h2 key={index}>{block.text}</h2> : block.type === 'subheading' ? <h3 key={index}>{block.text}</h3> : block.type === 'list' ? <ul key={index}>{block.items.map((entry) => <li key={entry}>{entry}</li>)}</ul> : <p key={index}>{block.text}</p>)}</div>}
             {item.technologies?.length > 0 && <p className="content-preview-meta">Technologies: {item.technologies.join(' · ')}</p>}
             {item.rating && <p className="content-preview-meta">Rating: {item.rating}/5</p>}
             {isIllustrativeSample(item) && <span className="sample-content-label">Illustrative sample · not real client or job content</span>}
             {item.link && /^https?:\/\//i.test(item.link) && <a className="text-link" href={item.link} target="_blank" rel="noreferrer">Open project link ↗</a>}
-            <span className={`content-publish-state ${item.published || item.featured || item.open ? 'is-active' : ''}`}>{item.published ? 'Published' : item.featured ? 'Featured' : item.open ? 'Open' : 'Draft / not featured'}</span>
+            <span className={`content-publish-state ${isPublished ? 'is-active' : ''}`}>{publishLabel}{type === 'projects' && item.featured ? ' · featured' : ''}</span>
           </div>
         </article>}
       </div>
     </section>
   );
+}
+
+function InquiryWorkspaceEditor({ item, busy, onSave }) {
+  const [assignedTo, setAssignedTo] = useState(item.assignedTo || '');
+  const [nextStep, setNextStep] = useState(item.nextStep || '');
+  const [milestonesText, setMilestonesText] = useState((item.milestones || []).map((entry) => [entry.title, entry.status, entry.dueDate].filter(Boolean).join(' | ')).join('\n'));
+  const [sharedFilesText, setSharedFilesText] = useState((item.sharedFiles || []).map((entry) => `${entry.label} | ${entry.url}`).join('\n'));
+  const [updateNote, setUpdateNote] = useState('');
+  const [validationError, setValidationError] = useState('');
+
+  function submit(event) {
+    event.preventDefault();
+    const milestones = milestonesText.split('\n').map((line) => line.split('|').map((value) => value.trim())).filter(([title]) => title);
+    const sharedFiles = sharedFilesText.split('\n').map((line) => line.split('|').map((value) => value.trim())).filter(([label]) => label);
+    if (milestones.length > 20 || sharedFiles.length > 20) {
+      setValidationError('Keep each list to 20 items or fewer.');
+      return;
+    }
+    if (milestones.some(([, status]) => status && !['upcoming', 'in-progress', 'complete'].includes(status))) {
+      setValidationError('Milestone status must be upcoming, in-progress, or complete.');
+      return;
+    }
+    if (sharedFiles.some(([, url]) => {
+      try { return new URL(url).protocol !== 'https:'; } catch { return true; }
+    })) {
+      setValidationError('Shared resource links must be valid HTTPS URLs.');
+      return;
+    }
+    setValidationError('');
+    onSave(item, {
+      assignedTo,
+      nextStep,
+      milestones: milestones.map(([title, status, dueDate]) => ({ title, status: status || 'upcoming', dueDate })),
+      sharedFiles: sharedFiles.map(([label, url]) => ({ label, url })),
+      updateNote,
+    });
+  }
+
+  return <form className="inquiry-workspace-editor" onSubmit={submit}>
+    <div><p className="section-kicker">Client workspace</p><h3>Project plan and shared updates</h3></div>
+    <div className="form-grid"><label>Assigned contact<input value={assignedTo} maxLength={160} onChange={(event) => setAssignedTo(event.target.value)} placeholder="Team member name or email" /></label><label>Next step<input value={nextStep} maxLength={500} onChange={(event) => setNextStep(event.target.value)} placeholder="What happens next?" /></label></div>
+    <label>Milestones<textarea rows="4" value={milestonesText} onChange={(event) => setMilestonesText(event.target.value)} placeholder={'Discovery | in-progress | YYYY-MM-DD\nPrototype | upcoming | YYYY-MM-DD'} /></label>
+    <small>One per line: title | upcoming, in-progress, or complete | optional date.</small>
+    <label>Shared resources<textarea rows="3" value={sharedFilesText} onChange={(event) => setSharedFilesText(event.target.value)} placeholder={'Project brief | https://example.com/brief'} /></label>
+    <small>One per line: label | HTTPS link. Use a storage location authorized for this client.</small>
+    <label>Update note for the client<input value={updateNote} maxLength={500} onChange={(event) => setUpdateNote(event.target.value)} placeholder="A short note to include in their update history" /></label>
+    <p className="admin-feedback" role={validationError ? 'alert' : 'status'}>{validationError}</p>
+    <button className="button" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save workspace update'} <span>→</span></button>
+  </form>;
 }
 
 // Inquiries, contacts and applications share view, status and delete
@@ -386,6 +465,7 @@ function Submissions({ path, statuses }) {
   const [message, setMessage] = useState('');
   const [expandedId, setExpandedId] = useState(null);
   const [statusUpdates, setStatusUpdates] = useState({});
+  const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const records = list.data?.items || [];
   const totalRecords = list.data?.total || 0;
   const currentPage = list.data?.page || page;
@@ -402,7 +482,7 @@ function Submissions({ path, statuses }) {
     try {
       const result = await api(`${path}/${item._id}`, 'PATCH', { status: nextStatus });
       const mailStatus = result.notifications?.submitter;
-      setMessage(mailStatus === 'sent' ? 'Status updated and applicant notified by email.'
+      setMessage(mailStatus === 'sent' ? 'Status updated and the submitter notified by email.'
         : mailStatus === 'not_configured' ? 'Status updated. Email notifications are not configured.'
           : mailStatus === 'failed' ? 'Status updated, but the notification email failed to send.'
             : 'Status updated.');
@@ -410,6 +490,24 @@ function Submissions({ path, statuses }) {
     } catch (requestError) {
       setStatusUpdates((current) => ({ ...current, [item._id]: previousStatus }));
       setError(requestError.message);
+    }
+  }
+  async function saveWorkspace(item, update) {
+    setWorkspaceBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const result = await api(`${path}/${item._id}`, 'PATCH', update);
+      const mailStatus = result.notifications?.submitter;
+      setMessage(mailStatus === 'sent' ? 'Workspace updated and the client notified by email.'
+        : mailStatus === 'not_configured' ? 'Workspace updated. Email notifications are not configured.'
+          : mailStatus === 'failed' ? 'Workspace updated, but the notification email failed to send.'
+            : 'Workspace updated.');
+      await load();
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setWorkspaceBusy(false);
     }
   }
   return (
@@ -428,9 +526,11 @@ function Submissions({ path, statuses }) {
             <tbody>{records.map((item) => {
               const isExpanded = expandedId === item._id;
               const received = item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
-              const requestType = item.service || item.subject || (path === 'applications' ? item.career?.title || 'Job application' : 'Contact message');
+              const requestType = item.service || item.subject || (path === 'applications' ? item.career?.title || 'Job application' : path === 'meeting-requests' ? 'Consultation request' : 'Contact message');
               const requestContext = path === 'applications'
                 ? [item.career?.location, item.career?.type].filter(Boolean).join(' · ') || 'Career application'
+                : path === 'meeting-requests'
+                  ? [item.preferredDate, item.preferredTime, item.timezone].filter(Boolean).join(' · ')
                 : item.company || item.budget || 'Project inquiry';
               return <Fragment key={item._id}>
                 <tr>
@@ -444,9 +544,11 @@ function Submissions({ path, statuses }) {
                   </div></td>
                 </tr>
                 {isExpanded && <tr className="admin-details-row"><td colSpan="5"><div className="admin-details-panel">
-                  <div className="admin-details-meta">{[[ 'Job role', item.career?.title ], [ 'Job location', item.career?.location ], [ 'Job type', item.career?.type ], [ 'Company', item.company ], [ 'Service', item.service ], [ 'Budget', item.budget ], [ 'Subject', item.subject ]].filter(([, value]) => value).map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
-                  <div className="admin-details-message"><span>{path === 'applications' ? 'Cover letter' : path === 'contacts' ? 'Message' : 'Project details'}</span><p>{item.details || item.message || item.coverLetter || 'No additional details provided.'}</p></div>
+                  <div className="admin-details-meta">{[[ 'Job role', item.career?.title ], [ 'Job location', item.career?.location ], [ 'Job type', item.career?.type ], [ 'Company', item.company ], [ 'Service', item.service ], [ 'Budget', item.budget ], [ 'Timeline', item.timeline ], [ 'Assigned contact', item.assignedTo ], [ 'Preferred date', item.preferredDate ], [ 'Preferred time', item.preferredTime ], [ 'Timezone', item.timezone ], [ 'Topics', item.topics ], [ 'Subject', item.subject ]].filter(([, value]) => value).map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
+                  <div className="admin-details-message"><span>{path === 'applications' ? 'Cover letter' : path === 'contacts' ? 'Message' : path === 'meeting-requests' ? 'Consultation context' : 'Project details'}</span><p>{item.details || item.message || item.coverLetter || item.topics || 'No additional details provided.'}</p></div>
                   {/^https?:\/\//i.test(item.resumeUrl) && <a className="admin-resume-link" href={item.resumeUrl} target="_blank" rel="noreferrer">View resume ↗</a>}
+                  {path === 'inquiries' && <InquiryWorkspaceEditor key={`${item._id}-${item.updatedAt || ''}`} item={item} busy={workspaceBusy} onSave={saveWorkspace} />}
+                  {!!item.statusHistory?.length && <div className="admin-client-history"><span>Client-visible update history</span><ol>{[...item.statusHistory].reverse().map((update, index) => <li key={`${update.at || update.status}-${index}`}><strong>{update.status}</strong><span>{update.note}</span><small>{update.at ? new Date(update.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</small></li>)}</ol></div>}
                 </div></td></tr>}
               </Fragment>;
             })}</tbody>
@@ -463,30 +565,33 @@ export function AdminDashboard() {
   const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
   const requestedSection = searchParams.get('section');
-  const section = pathname === '/admin/inquiries' ? 'inquiries' : ['overview', 'inquiries', 'blogs', 'projects', 'testimonials', 'careers', 'applications'].includes(requestedSection) ? requestedSection : 'overview';
+  const section = pathname === '/admin/inquiries' ? 'inquiries' : ['overview', 'inquiries', 'meetings', 'blogs', 'projects', 'testimonials', 'careers', 'applications'].includes(requestedSection) ? requestedSection : 'overview';
   const statLabels = {
-    User: ['Registered users', 'USER ACCOUNTS'],
-    Contact: ['Contact messages', 'INBOUND CONTACT'],
-    Inquiry: ['Quote requests', 'PROJECT INQUIRIES'],
-    Blog: ['Published articles', 'CONTENT LIBRARY'],
-    Project: ['Published projects', 'PUBLISHED WORK'],
-    Testimonial: ['Client stories', 'SOCIAL PROOF'],
-    Application: ['Job applications', 'CAREER PIPELINE'],
+    User: ['Registered users', 'USER ACCOUNTS', 'U'],
+    Contact: ['Contact messages', 'INBOUND CONTACT', 'C'],
+    Inquiry: ['Quote requests', 'PROJECT INQUIRIES', 'Q'],
+    MeetingRequest: ['Consultation requests', 'MEETING REQUESTS', 'M'],
+    Blog: ['Published articles', 'CONTENT LIBRARY', 'A'],
+    Project: ['Published projects', 'PUBLISHED WORK', 'P'],
+    Testimonial: ['Published testimonials', 'SOCIAL PROOF', 'T'],
+    Application: ['Job applications', 'CAREER PIPELINE', 'J'],
   };
+  const sectionTitle = section === 'overview' ? 'Operations dashboard.' : section === 'inquiries' ? 'Inquiries.' : section === 'meetings' ? 'Consultations.' : section === 'applications' ? 'Applications.' : `${section === 'blogs' ? 'Articles' : section.charAt(0).toUpperCase() + section.slice(1)}.`;
   return (
     <section className="dashboard-layout admin-layout workspace-page">
       <WorkspaceSidebar role="admin" active={section} />
       <div className="workspace-content">
-        <div className="dashboard-head admin-dashboard-head"><div><p className="section-kicker">Sernite / Operations</p><h1>{section === 'overview' ? 'Admin workspace.' : section === 'inquiries' ? 'Inquiries.' : section === 'applications' ? 'Applications.' : `${section === 'blogs' ? 'Articles' : section.charAt(0).toUpperCase() + section.slice(1)}.`}</h1><p>Manage the content and conversations that keep the business moving.</p></div><div className="admin-head-actions"><span><i /> Secure admin session</span></div></div>
+        <div className="dashboard-head admin-dashboard-head"><div><p className="section-kicker">Sernite / Operations</p><h1>{sectionTitle}</h1><p>Manage the content and conversations that keep the business moving.</p></div><div className="admin-head-actions"><span><i /> Secure admin session</span></div></div>
         {section === 'overview' && <>
           <div className="admin-overview-heading"><div><p className="section-kicker">At a glance</p><h2>Workspace overview</h2></div><button type="button" className="refresh-button" onClick={reload}>Refresh data <span>↻</span></button></div>
           <Note state={stats} />
-          <div className="stats-grid">{Object.entries(statLabels).map(([key, [label, tag]]) => <article key={key}><span>{tag}</span><h3>{stats.loading ? '—' : stats.data?.[key] ?? '—'}</h3><p>{label}</p></article>)}</div>
-          <div className="admin-shortcuts"><Link to="/admin/inquiries"><span className="shortcut-mark">01</span><span><strong>Review incoming requests</strong><small>View messages and update their status.</small></span><i>↗</i></Link><Link to="/admin?section=blogs"><span className="shortcut-mark">02</span><span><strong>Keep the site current</strong><small>Update articles, projects, testimonials and careers.</small></span><i>↗</i></Link></div>
+          <div className="stats-grid">{Object.entries(statLabels).map(([key, [label, tag, mark]]) => <article key={key}><span>{tag}</span><i className="stat-icon" aria-hidden="true">{mark}</i><h3>{stats.loading ? '—' : stats.data?.[key] ?? '—'}</h3><p>{label}</p></article>)}</div>
+          <div className="admin-shortcuts"><Link to="/admin/inquiries"><span className="shortcut-mark">01</span><span><strong>Review incoming requests</strong><small>Move contacts and project inquiries through the pipeline.</small></span><i>↗</i></Link><Link to="/admin?section=meetings"><span className="shortcut-mark">02</span><span><strong>Review consultation requests</strong><small>Confirm a preferred time or follow up to reschedule.</small></span><i>↗</i></Link><Link to="/admin?section=blogs"><span className="shortcut-mark">03</span><span><strong>Manage website content</strong><small>Preview, edit and publish articles, projects and roles.</small></span><i>↗</i></Link></div>
           <p className="static-content-note">About, team, industries, FAQ, and case-study copy is maintained in the frontend source and requires a site deployment.</p>
         </>}
         {['blogs', 'projects', 'testimonials', 'careers'].includes(section) && <Manager key={section} path={section} />}
         {section === 'applications' && <Submissions path={section} statuses={['new', 'shortlisted', 'rejected']} />}
+        {section === 'meetings' && <Submissions path="meeting-requests" statuses={['requested', 'confirmed', 'reschedule', 'cancelled']} />}
         {section === 'inquiries' && <InquiryWorkspace />}
       </div>
     </section>
@@ -495,10 +600,17 @@ export function AdminDashboard() {
 
 function InquiryWorkspace() {
   const [tab, setTab] = useState('contacts');
+  const [stats] = useApi('admin/stats');
   const statuses = tab === 'contacts' ? ['new', 'in-progress', 'closed'] : ['new', 'in-progress', 'quoted', 'closed'];
-  return (
-    <section className="admin-tabs-shell inquiry-management"><div className="admin-studio-heading"><div><p className="section-kicker">Incoming conversations</p><h2>Contact and quote requests</h2></div></div><div className="inquiry-switcher" aria-label="Choose request type">{['contacts', 'inquiries'].map((type) => <button key={type} type="button" className={tab === type ? 'selected' : ''} onClick={() => setTab(type)}>{type === 'contacts' ? 'Contact messages' : 'Quote requests'}</button>)}</div><Submissions key={tab} path={tab} statuses={statuses} /></section>
-  );
+  const stageCounts = stats.data?.Inbox?.[tab] || {};
+  return <section className="admin-tabs-shell inquiry-management">
+    <div className="admin-studio-heading"><div><p className="section-kicker">Incoming conversations</p><h2>Contact and quote requests</h2></div></div>
+    <div className="inquiry-switcher" aria-label="Choose request type">{['contacts', 'inquiries'].map((type) => <button key={type} type="button" className={tab === type ? 'selected' : ''} aria-pressed={tab === type} onClick={() => setTab(type)}>{type === 'contacts' ? 'Contact messages' : 'Quote requests'}</button>)}</div>
+    <div className="inquiry-pipeline" aria-label={`${tab === 'contacts' ? 'Contact' : 'Quote'} pipeline stages`}>
+      {statuses.map((status) => <article key={status}><span>{status.replace('-', ' ')}</span><strong>{stats.loading ? '—' : stageCounts[status] ?? 0}</strong></article>)}
+    </div>
+    <Submissions key={tab} path={tab} statuses={statuses} />
+  </section>;
 }
 
 export const ManageInquiries = InquiryWorkspace;
