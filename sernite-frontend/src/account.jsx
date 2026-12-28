@@ -41,13 +41,13 @@ function AuthForm({ register }) {
             {register && <label>Name<input name="name" autoComplete="name" required placeholder="Full name" /></label>}
             <label>Email<input name="email" type="email" autoComplete="email" required placeholder="you@company.com" /></label>
             <label>Password<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} minLength={register ? 8 : undefined} required placeholder={register ? 'At least 8 characters' : 'Enter your password'} /></label>
+            {!register && <Link className="text-link auth-reset-link" to="/password-reset">Forgot your password?</Link>}
             {!register && <label className="checkbox-label auth-admin-toggle"><input type="checkbox" name="asAdmin" id="asAdmin" /> <span>Log in as administrator</span></label>}
             <button className="button auth-submit-button" disabled={busy}>{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}<span>→</span></button>
             <p className="form-status" role="alert">{error}</p>
             <p className="auth-form-note">Your account details help us keep your Sernite workspace up to date.</p>
           </form>
           <p className="auth-switch">{register ? 'Already have an account?' : 'New to Sernite?'} <Link to={register ? `/login${authContinuation(searchParams.toString())}` : `/register${authContinuation(searchParams.toString())}`}>{register ? 'Sign in' : 'Create an account'}</Link></p>
-          {!register && <Link className="text-link auth-reset-link" to="/password-reset">Forgot your password?</Link>}
         </div>
       </div>
     </section>
