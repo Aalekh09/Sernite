@@ -105,7 +105,7 @@ const HomeHero = () => {
     <div className="home-hero-grid">
       <div className="home-hero-copy">
         <p className="eyebrow"><span />Product engineering · Custom software</p>
-        <h1>Software built around the way your <em>business works.</em></h1>
+        <h1>Building Digital <em>Solutions</em> That Move Businesses Forward</h1>
         <p className="hero-lead">Custom software, web platforms, integrations and automation to help you operate smarter and scale faster.</p>
         <div className="hero-actions"><Link className="button" to="/quote">Discuss your project <span>→</span></Link><Link className="hero-work-link" to="/case-studies">View case studies <span>↗</span></Link></div>
         <div className="hero-proof"><span className="proof-mark">S.</span><p><strong>One accountable team.</strong><br />From first idea to what’s next.</p></div>
