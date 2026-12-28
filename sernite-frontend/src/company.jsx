@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { API } from './apiBase.js';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { api, notificationMessage, session } from './auth.js';
+import { isIllustrativeSample } from './contentLabels.js';
 import { editorialImages, industryImages, pageImages } from './visuals.js';
 
 function useList(path) {
   const [state, setState] = useState({ loading: true, items: [] });
   useEffect(() => {
-    fetch(`${API}/${path}`).then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((items) => setState({ items }))
-      .catch(() => setState({ items: [], error: true }));
+    let active = true;
+    api(path).then((items) => { if (active) setState({ items }); })
+      .catch(() => { if (active) setState({ items: [], error: true }); });
+    return () => { active = false; };
   }, [path]);
   return state;
 }
@@ -103,7 +105,7 @@ function Gallery({ title, intro, onlyFeatured }) {
       <div className="project-grid">{shown.map((p, i) => (
         <article className="project-card" key={p._id}>
           <div className="project-visual"><img src={p.image || editorialImages[i % editorialImages.length]} alt={p.title} loading="lazy" /><span className="project-visual-index">{String(i + 1).padStart(2, '0')}</span><strong>{p.category || 'Digital product'}</strong></div>
-          <div className="project-copy"><p>{p.category}</p><h3>{p.title}</h3><p>{p.description}</p><small>{p.technologies?.join(' · ')}</small>{p.link && <a href={p.link} target="_blank" rel="noreferrer">View project ↗</a>}</div>
+          <div className="project-copy"><p>{p.category}</p>{isIllustrativeSample(p) && <span className="sample-content-label">Illustrative demo · not client work</span>}<h3>{p.title}</h3><p>{p.description}</p><small>{p.technologies?.join(' · ')}</small>{p.link && <a href={p.link} target="_blank" rel="noreferrer">View project ↗</a>}</div>
         </article>
       ))}</div>
     </Page>
@@ -114,35 +116,54 @@ export const Projects = () => <Gallery key="projects" title="Our projects" intro
 
 export function Careers() {
   const state = useList('careers');
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [job, setJob] = useState(null);
   const [message, setMessage] = useState('');
   const [applicationIsTracked, setApplicationIsTracked] = useState(false);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const requestedId = searchParams.get('apply');
+    const requestedJob = state.items.find((item) => item._id === requestedId && item.open !== false);
+    if (requestedJob && session().role === 'user' && job?._id !== requestedJob._id) setJob(requestedJob);
+  }, [job?._id, searchParams, state.items]);
+
+  function startApplication(career) {
+    if (session().role !== 'user') {
+      const intendedPath = `/careers?apply=${encodeURIComponent(career._id)}`;
+      navigate(`/login?next=${encodeURIComponent(intendedPath)}`);
+      return;
+    }
+    setJob(career);
+    setMessage('');
+    setApplicationIsTracked(false);
+    setSearchParams({ apply: career._id });
+  }
+
   async function apply(e) {
     e.preventDefault();
     const form = e.target;
     setBusy(true);
     setApplicationIsTracked(false);
     try {
-      const token = localStorage.getItem('token');
-      const body = JSON.stringify({ ...Object.fromEntries(new FormData(form)), career: job._id });
-      const res = await fetch(`${API}/applications`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message);
+      const body = { ...Object.fromEntries(new FormData(form)), career: job._id };
+      const data = await api('applications', 'POST', body);
       form.reset();
       setApplicationIsTracked(Boolean(data.tracked));
-      setMessage(data.tracked
-        ? 'Application sent. Track its review status under My applications in your workspace.'
-        : 'Application sent. Apply while signed in to track its review status in your workspace.');
+      setMessage(`Application sent. Track its review status under My applications in your workspace.${notificationMessage(data.notifications)}`);
     } catch (err) {
       setMessage(`Application not sent: ${err.message}`);
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
   return (
     <Page title="Careers" intro="See open roles and apply online.">
       <Status state={state} empty="There are no open roles right now." />
-      <div className="careers-list">{state.items.map((c) => <article key={c._id}><div><p className="job-meta">{c.location} · {c.type}</p><h3>{c.title}</h3><p>{c.description}</p></div><button className="button" onClick={() => { setJob(c); setMessage(''); setApplicationIsTracked(false); }}>Apply <span>→</span></button></article>)}</div>
+      <div className="careers-list">{state.items.map((c) => {
+        const demo = isIllustrativeSample(c);
+        return <article key={c._id}><div><p className="job-meta">{c.location} · {c.type}</p>{demo && <span className="sample-content-label">Illustrative demo · not a real vacancy</span>}<h3>{c.title}</h3><p>{c.description}</p></div><button className="button" disabled={demo} onClick={() => startApplication(c)}>{demo ? 'Sample role only' : session().role === 'user' ? 'Apply' : 'Sign in to apply'} {!demo && <span>→</span>}</button></article>;
+      })}</div>
       {job && (
         <form className="form-panel application-form" onSubmit={apply}>
           <p className="section-kicker">Application</p><h2>Apply for {job.title}</h2>

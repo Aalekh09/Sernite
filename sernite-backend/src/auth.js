@@ -7,8 +7,9 @@ export const sign = (account, role) => jwt.sign({ id: account._id, role }, proce
 async function identify(req) {
   try {
     const token = req.headers.authorization?.split(' ')[1];
-    const { id, role } = jwt.verify(token, process.env.JWT_SECRET);
+    const { id, role, iat } = jwt.verify(token, process.env.JWT_SECRET);
     const found = await (role === 'admin' ? Admin : User).findById(id);
+    if (found?.passwordChangedAt && typeof iat === 'number' && Math.floor(found.passwordChangedAt.getTime() / 1000) > iat) return null;
     return found && { id: found.id, name: found.name, email: found.email, role };
   } catch {
     return null;

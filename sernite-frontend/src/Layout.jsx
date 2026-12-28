@@ -7,11 +7,19 @@ const links = [['/', 'Home'], ['/services', 'Services'], ['/portfolio', 'Work'],
 const explore = [['/industries', 'Industries'], ['/portfolio', 'Portfolio'], ['/projects', 'Projects'], ['/case-studies', 'Case studies']];
 const company = [['/about', 'About Sernite'], ['/team', 'Our team'], ['/careers', 'Careers'], ['/contact', 'Contact']];
 const resources = [['/blog', 'Articles'], ['/testimonials', 'Testimonials'], ['/faq', 'FAQs'], ['/quote', 'Request a quote']];
+const COOKIE_CONSENT_KEY = 'sernite-cookie-consent';
 
 export default function Layout() {
   const [open, setOpen] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const [showCookieConsent, setShowCookieConsent] = useState(
+    () => !['accepted', 'rejected'].includes(localStorage.getItem(COOKIE_CONSENT_KEY)),
+  );
   const { pathname, search, hash } = useLocation();
+  function chooseCookieConsent(choice) {
+    localStorage.setItem(COOKIE_CONSENT_KEY, choice);
+    setShowCookieConsent(false);
+  }
   useEffect(() => {
     setOpen(false);
     if (!hash) {
@@ -31,6 +39,48 @@ export default function Layout() {
     window.addEventListener('scroll', updateVisibility, { passive: true });
     return () => window.removeEventListener('scroll', updateVisibility);
   }, []);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return undefined;
+    const main = document.querySelector('main.page-transition');
+    if (!main) return undefined;
+    const selector = [
+      ':scope > section',
+      ':scope > article',
+      '.content-section > *',
+      '.records-section > *',
+      '.blog-grid > article',
+      '.project-grid > article',
+      '.testimonial-grid > article',
+      '.careers-list > article',
+      '.faq-list > details',
+    ].join(',');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -36px 0px' });
+    const observeTargets = (root) => {
+      if (!(root instanceof Element)) return;
+      const targets = [
+        ...(root.matches(selector) ? [root] : []),
+        ...root.querySelectorAll(selector),
+      ];
+      targets.forEach((target) => {
+        if (target.classList.contains('scroll-reveal')) return;
+        target.classList.add('scroll-reveal');
+        observer.observe(target);
+      });
+    };
+    observeTargets(main);
+    const mutations = new MutationObserver((records) => {
+      records.forEach((record) => record.addedNodes.forEach(observeTargets));
+    });
+    mutations.observe(main, { childList: true, subtree: true });
+    return () => { observer.disconnect(); mutations.disconnect(); };
+  }, [pathname, search]);
   return (
     <>
       <header className="site-header">
@@ -56,6 +106,19 @@ export default function Layout() {
         <div className="footer-bottom"><span>© {new Date().getFullYear()} Sernite Technology Services</span><div>{session().token ? <><Link to={session().role === 'admin' ? '/admin' : '/dashboard'}>Dashboard</Link>{session().role === 'admin' && <Link to="/admin/inquiries">Manage inquiries</Link>}</> : <><Link to="/register">Create account</Link><Link to="/login">Sign in</Link></>}<span>Built for the future.</span></div></div>
       </footer>
       {showBackToTop && <button className="back-to-top" type="button" aria-label="Back to top" title="Back to top" onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5.5 8.5 10 4l4.5 4.5" /></svg></button>}
+      {showCookieConsent && <aside className="cookie-consent-banner" role="region" aria-labelledby="cookie-consent-title">
+        <div className="cookie-consent-inner">
+          <div className="cookie-consent-copy">
+            <p className="cookie-consent-eyebrow">Your privacy matters</p>
+            <h2 id="cookie-consent-title">Choose your cookie preference</h2>
+            <p>Essential storage supports core site features. Choose whether to allow optional cookies. Your choice is saved on this device.</p>
+          </div>
+          <div className="cookie-consent-actions">
+            <button type="button" className="cookie-consent-reject" onClick={() => chooseCookieConsent('rejected')}>Reject optional</button>
+            <button type="button" className="cookie-consent-accept" onClick={() => chooseCookieConsent('accepted')}>Accept all</button>
+          </div>
+        </div>
+      </aside>}
     </>
   );
 }

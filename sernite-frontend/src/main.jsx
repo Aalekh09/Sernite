@@ -4,7 +4,7 @@ import Layout from './Layout.jsx';
 import { Home, Services, Service, Contact, NotFound } from './pages.jsx';
 import { About, Industries, Portfolio, CaseStudies, Projects, Team, Careers } from './company.jsx';
 import { Blog, BlogDetails, Testimonials, Faq, Quote } from './extra.jsx';
-import { Protected, Register, Login, UserDashboard, AdminDashboard, ContentPreview } from './account.jsx';
+import { Protected, Register, Login, PasswordReset, UserDashboard, AdminDashboard, ContentPreview } from './account.jsx';
 import './styles.css';
 
 createRoot(document.getElementById('root')).render(
@@ -17,6 +17,8 @@ createRoot(document.getElementById('root')).render(
         <Route path="/contact" element={<Contact />} />
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/password-reset" element={<PasswordReset />} />
+        <Route path="/password-reset/:token" element={<PasswordReset />} />
         <Route path="/dashboard" element={<Protected role="user"><UserDashboard /></Protected>} />
         <Route path="/admin" element={<Protected role="admin"><AdminDashboard /></Protected>} />
         <Route path="/admin/inquiries" element={<Protected role="admin"><AdminDashboard /></Protected>} />

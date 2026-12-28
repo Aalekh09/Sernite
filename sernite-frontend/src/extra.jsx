@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { services } from './data.js';
-import { API } from './apiBase.js';
+import { api, notificationMessage } from './auth.js';
 import { editorialImages } from './visuals.js';
+import { estimateReadingMinutes, parseArticleContent } from './blogContent.js';
+import { isIllustrativeSample } from './contentLabels.js';
 
 function useData(path) {
   const [state, setState] = useState({ loading: true });
   useEffect(() => {
     setState({ loading: true });
-    fetch(`${API}/${path}`).then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((data) => setState({ data }))
-      .catch(() => setState({ error: true }));
+    let active = true;
+    api(path).then((data) => { if (active) setState({ data }); })
+      .catch(() => { if (active) setState({ error: true }); });
+    return () => { active = false; };
   }, [path]);
   return state;
 }
@@ -24,7 +27,7 @@ export function Blog() {
     <section className="content-section">
       <Note state={state} empty="No posts published yet." />
       <div className="blog-grid">{state.data?.map((b) => (
-        <article key={b._id}><img src={b.image || editorialImages[0]} alt={b.image ? b.title : 'Technology editorial'} loading="lazy" /><p className="article-meta">{b.category} · {date(b.createdAt)}</p><h2><Link to={`/blog/${b._id}`}>{b.title}</Link></h2><p>{b.excerpt}</p><Link className="text-link" to={`/blog/${b._id}`}>Read article →</Link></article>
+        <article key={b._id}><Link className="blog-card-image" to={`/blog/${b._id}`}><img src={b.image || editorialImages[0]} alt={b.image ? b.title : 'Technology editorial'} loading="lazy" /></Link><p className="article-meta">{b.category} · {date(b.createdAt)} · {estimateReadingMinutes(b.content)} min read</p>{isIllustrativeSample(b) && <span className="sample-content-label">Illustrative sample article</span>}<h2><Link to={`/blog/${b._id}`}>{b.title}</Link></h2><p>{b.excerpt}</p><Link className="text-link" to={`/blog/${b._id}`}>Read article →</Link></article>
       ))}</div>
     </section></>
   );
@@ -38,7 +41,20 @@ export function BlogDetails() {
     <section className="article-layout">
       <Link className="back-link" to="/blog">← Back to insights</Link>
       <Note state={state} />
-      {b && <article className="article-content"><p className="article-meta">{b.category} · {date(b.createdAt)} {b.author && `· ${b.author}`}</p><h1>{b.title}</h1><img src={b.image || editorialImages[0]} alt={b.image ? b.title : 'Technology editorial'} /><p className="body">{b.content}</p></article>}
+      {b && <article className="article-content">
+        <p className="article-meta">{b.category} · {date(b.createdAt)} {b.author && `· ${b.author}`} · {estimateReadingMinutes(b.content)} min read</p>
+        {isIllustrativeSample(b) && <p className="sample-content-label">Illustrative sample article · not published client advice</p>}
+        <h1>{b.title}</h1>
+        {b.excerpt && <p className="article-deck">{b.excerpt}</p>}
+        <img src={b.image || editorialImages[0]} alt={b.image ? b.title : 'Technology editorial'} />
+        <div className="article-body">{parseArticleContent(b.content).map((block, index) => {
+          if (block.type === 'heading') return <h2 key={index}>{block.text}</h2>;
+          if (block.type === 'subheading') return <h3 key={index}>{block.text}</h3>;
+          if (block.type === 'list') return <ul key={index}>{block.items.map((item) => <li key={item}>{item}</li>)}</ul>;
+          return <p key={index}>{block.text}</p>;
+        })}</div>
+        <footer className="article-footer"><span>Written by {b.author || 'Sernite Editorial'}</span><Link className="text-link" to="/quote">Discuss a project with our team <span>→</span></Link></footer>
+      </article>}
     </section>
   );
 }
@@ -157,17 +173,15 @@ export function Quote() {
     setBusy(true);
     setMessage('');
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`${API}/inquiries`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message);
+      const data = await api('inquiries', 'POST', Object.fromEntries(new FormData(form)));
       form.reset();
       setService(initialService);
-      setMessage('Quote request sent. We will reply by email.');
+      setMessage(`Quote request sent. We will reply by email.${notificationMessage(data.notifications)}`);
     } catch (err) {
       setMessage(`Request not sent: ${err.message}`);
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
   return (
     <section className="contact-layout contact-page quote-page">

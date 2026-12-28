@@ -16,14 +16,18 @@ All routes are under `/api`. Protected routes require `Authorization: Bearer <to
 |---|---|
 | `GET /health` | Public; API health check after MongoDB connects |
 | `POST /auth/register`, `POST /auth/login`, `POST /auth/admin/login` | Public |
+| `POST /auth/password-reset`, `POST /auth/password-reset/:token` | Public; reset links require configured SMTP |
 | `GET /auth/me` | Signed-in user or admin |
 | `GET /blogs`, `/projects`, `/testimonials`, `/careers` (and `GET /:id`) | Public |
 | `POST /blogs`, `/projects`, `/testimonials`, `/careers`; `PUT /:id`; `DELETE /:id` | Admin |
-| `POST /contacts`, `/inquiries`, `/applications` | Public; optional user token |
+| `POST /contacts`, `/inquiries` | Public; optional user token |
+| `POST /applications` | Signed-in user |
 | `GET /contacts`, `/inquiries`, `/applications` and `GET /:id` | Admin |
 | `PATCH /:id` (status), `DELETE /:id` on contacts, inquiries and applications | Admin |
 | `GET /inquiries/mine` | User; only their own quote requests |
 | `GET /applications/mine` | User; only their own applications, with the career title, location and type |
 | `GET /admin/stats` | Admin |
 
-Career applications submitted with a valid user token are linked to that account and appear in `/applications/mine`. Applications submitted anonymously are still available to admins, but are not attached to a user's dashboard.
+Career applications require a valid user token, are linked to that account, and appear in `/applications/mine`.
+
+Admin list endpoints accept `page`, `limit` (maximum 100), `q`, and `status` query parameters and return `{ items, total, page, limit, pages }`. Requests without those parameters keep the existing array response. Project content now has an explicit `published` flag; existing records without the field remain public until an admin changes their visibility.

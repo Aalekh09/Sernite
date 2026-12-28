@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { services } from './data.js';
-import { API } from './apiBase.js';
+import { api, notificationMessage } from './auth.js';
 import { editorialImages, heroImages, industryImages, serviceImages } from './visuals.js';
+import { isIllustrativeSample } from './contentLabels.js';
 
 // Loads published records and keeps their existing API-driven content.
 function Records({ path, title, field, kicker, to, action }) {
   const [state, setState] = useState({ loading: true, items: [] });
   useEffect(() => {
-    fetch(`${API}/${path}`).then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((items) => setState({ items: items.slice(0, 3) }))
-      .catch(() => setState({ items: [], error: true }));
+    let active = true;
+    api(path).then((items) => { if (active) setState({ items: items.slice(0, 3) }); })
+      .catch(() => { if (active) setState({ items: [], error: true }); });
+    return () => { active = false; };
   }, [path]);
   const items = state.items || [];
   return (
@@ -21,12 +23,12 @@ function Records({ path, title, field, kicker, to, action }) {
       {!state.loading && !state.error && !items.length && <p className="records-message">Nothing published yet.</p>}
       {path === 'projects' && <div className="project-preview-grid">{items.map((i, index) => <article className="project-preview-card" key={i._id}>
         <Link className={`preview-visual preview-visual-${index % 3}`} to="/portfolio" aria-label={`View ${i.title} in our portfolio`}>{i.image ? <img src={i.image} alt={i.title} loading="lazy" /> : <span>{i.category || 'Sernite / Selected work'}</span>}<span className="preview-arrow">↗</span></Link>
-        <div className="preview-copy"><p className="article-meta">{i.category || 'Selected work'}</p><h3>{i.title}</h3><p>{i[field]}</p></div>
+        <div className="preview-copy"><p className="article-meta">{i.category || 'Selected work'}</p>{isIllustrativeSample(i) && <span className="sample-content-label">Illustrative demo</span>}<h3>{i.title}</h3><p>{i[field]}</p></div>
       </article>)}</div>}
-      {path === 'testimonials' && <div className="home-testimonial-grid">{items.map((i) => <article key={i._id}><span className="quote-mark">“</span><p>{i[field]}</p><div className="testimonial-person"><span>{i.name?.charAt(0) || 'S'}</span><div><strong>{i.name}</strong><small>{i.company}</small></div></div></article>)}</div>}
+      {path === 'testimonials' && <div className="home-testimonial-grid">{items.map((i) => <article key={i._id}><span className="quote-mark">“</span>{isIllustrativeSample(i) && <span className="sample-content-label">Illustrative demo · not a real endorsement</span>}<p>{i[field]}</p><div className="testimonial-person"><span>{i.name?.charAt(0) || 'S'}</span><div><strong>{i.name}</strong><small>{i.company}</small></div></div></article>)}</div>}
       {path === 'blogs' && <div className="blog-preview-grid">{items.map((i, index) => <article key={i._id}>
         <Link className={`blog-preview-image blog-preview-image-${index % 3}`} to={`/blog/${i._id}`}><img src={i.image || editorialImages[index % editorialImages.length]} alt={i.image ? '' : 'Technology editorial'} loading="lazy" /><span>INSIGHT / {i.category || 'TECHNOLOGY'}</span></Link>
-        <div className="blog-preview-copy"><p className="article-meta">{i.category} {i.createdAt && `· ${new Date(i.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`}</p><h3><Link to={`/blog/${i._id}`}>{i.title}</Link></h3><p>{i[field]}</p><Link className="text-link" to={`/blog/${i._id}`}>Read article →</Link></div>
+        <div className="blog-preview-copy"><p className="article-meta">{i.category} {i.createdAt && `· ${new Date(i.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`}</p>{isIllustrativeSample(i) && <span className="sample-content-label">Illustrative sample article</span>}<h3><Link to={`/blog/${i._id}`}>{i.title}</Link></h3><p>{i[field]}</p><Link className="text-link" to={`/blog/${i._id}`}>Read article →</Link></div>
       </article>)}</div>}
     </section>
   );
@@ -251,8 +253,7 @@ function RelatedProjects({ service }) {
   useEffect(() => {
     let current = true;
     setState({ loading: true, items: [] });
-    fetch(`${API}/projects`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Could not load projects'))))
+    api('projects')
       .then((projects) => {
         const terms = relatedTerms[service.slug] || [];
         const related = projects.filter((project) => {
@@ -326,16 +327,16 @@ export function Contact() {
     const form = e.target;
     setStatus({ busy: true });
     try {
-      const res = await fetch(`${API}/contacts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message);
+      const data = await api('contacts', 'POST', Object.fromEntries(new FormData(form)));
       form.reset();
-      setStatus({ text: 'Message sent. We will reply by email.' });
+      setStatus({ text: `Message sent. We will reply by email.${notificationMessage(data.notifications)}` });
     } catch (err) {
       const reason = err instanceof TypeError
         ? 'Cannot reach the server. Check that the backend is running and VITE_API_URL points to it.'
         : err.message;
       setStatus({ text: `Message not sent: ${reason}` });
+    } finally {
+      setStatus((current) => ({ ...current, busy: false }));
     }
   }
   return (

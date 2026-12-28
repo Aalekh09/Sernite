@@ -20,6 +20,7 @@ The frontend is deployed to Vercel, the backend to Render, and persistent applic
 - Published blog articles, testimonials, FAQs and open career listings.
 - Contact and quote-request forms.
 - Career application form with resume link and cover letter fields.
+- Career applications require a signed-in user account and return to the selected role after sign-in.
 
 ### Client workspace
 
@@ -34,6 +35,7 @@ The frontend is deployed to Vercel, the backend to Render, and persistent applic
 - Manage website content, including articles, projects, testimonials and career listings.
 - Review incoming quote requests and career applications, update statuses, view submission details and delete records.
 - Application records show the job title, location and type.
+- Search and status filters are applied by the API; status changes update the UI and notify the submitter by email when SMTP is configured.
 
 ## Technology
 
@@ -120,6 +122,16 @@ npm run seed
 ```
 
 It creates or updates the admin account and inserts labeled sample careers, blog posts, projects, testimonials and quote requests. Sample entries are explicitly marked as demos, not real job vacancies, client work, endorsements or leads. The seed does **not** create sample user accounts or career applications. Only run it against the database you intend to seed; never commit `.env` files or share production credentials.
+
+Sample pages and seeded quote requests display an illustrative-content label. Demo careers are not accepting applications, and demo inquiries are excluded from the quote-request total. Re-running the seed marks older sample inquiries and upgrades only the exact original short sample blog bodies; edited articles are left alone. The About, team, industries, FAQ, and case-study copy remains maintained in the frontend source.
+
+## Email notifications
+
+The API sends submission confirmations, team alerts, status updates, and password reset links through SMTP. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` in the backend environment. Set `ADMIN_NOTIFICATION_EMAIL` (or `ADMIN_EMAIL`) to receive new-submission alerts. Without SMTP configuration, submissions still save and the UI reports that email notifications are unavailable.
+
+## Tests
+
+Run `npm test` from each application directory. Backend tests cover pagination/filter helpers and the anonymous career-application route contract; frontend tests cover article formatting, sample labels, and sign-in error handling.
 
 ## API documentation
 

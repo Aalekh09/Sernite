@@ -1,12 +1,16 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, save, session } from './auth.js';
+import { api, notificationMessage, safeNextPath, save, session } from './auth.js';
 import { editorialImages } from './visuals.js';
+import { parseArticleContent } from './blogContent.js';
+import { isIllustrativeSample } from './contentLabels.js';
 
 export const Protected = ({ role, children }) => (session().role === role ? children : <Navigate to="/login" replace />);
 
 function AuthForm({ register }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const nextPath = safeNextPath(searchParams.get('next'));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function submit(e) {
@@ -16,7 +20,7 @@ function AuthForm({ register }) {
     try {
       const data = await api(register ? 'auth/register' : asAdmin ? 'auth/admin/login' : 'auth/login', 'POST', body);
       save(data);
-      navigate(data.user.role === 'admin' ? '/admin' : '/dashboard');
+      navigate(data.user.role === 'admin' ? '/admin' : nextPath || '/dashboard', { replace: true });
     } catch (err) { setError(err.message); setBusy(false); }
   }
   return (
@@ -42,14 +46,65 @@ function AuthForm({ register }) {
             <p className="form-status" role="alert">{error}</p>
             <p className="auth-form-note">Your account details help us keep your Sernite workspace up to date.</p>
           </form>
-          <p className="auth-switch">{register ? 'Already have an account?' : 'New to Sernite?'} <Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link></p>
+          <p className="auth-switch">{register ? 'Already have an account?' : 'New to Sernite?'} <Link to={register ? `/login${authContinuation(searchParams.toString())}` : `/register${authContinuation(searchParams.toString())}`}>{register ? 'Sign in' : 'Create an account'}</Link></p>
+          {!register && <Link className="text-link auth-reset-link" to="/password-reset">Forgot your password?</Link>}
         </div>
       </div>
     </section>
   );
 }
+function authContinuation(search) {
+  const nextPath = safeNextPath(new URLSearchParams(search).get('next'));
+  return nextPath ? `?next=${encodeURIComponent(nextPath)}` : '';
+}
+
 export const Register = () => <AuthForm key="register" register />;
 export const Login = () => <AuthForm key="login" />;
+
+export function PasswordReset() {
+  const { token } = useParams();
+  const navigate = useNavigate();
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    setBusy(true);
+    setMessage('');
+    setError('');
+    try {
+      const result = token
+        ? await api(`auth/password-reset/${encodeURIComponent(token)}`, 'POST', { password: values.password })
+        : await api('auth/password-reset', 'POST', { email: values.email });
+      setMessage(result.message);
+      if (token) window.setTimeout(() => navigate('/login', { replace: true }), 1800);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="auth-layout password-reset-page">
+      <aside className="auth-aside"><div className="auth-aside-content"><p className="eyebrow light-eyebrow"><span />Sernite workspace</p><h1>Get back to your workspace.</h1><p>We’ll help you securely regain access to your account.</p></div></aside>
+      <div className="auth-panel"><div className="auth-panel-inner">
+        <div className="auth-panel-heading"><p className="section-kicker">Account recovery</p><h2>{token ? 'Choose a new password' : 'Reset your password'}</h2><p>{token ? 'Use at least eight characters for your new password.' : 'Enter your account email and we’ll send a one-hour reset link if it matches an account.'}</p></div>
+        <form className="form-panel auth-form-panel" onSubmit={submit}>
+          {!token
+            ? <label>Email<input name="email" type="email" autoComplete="email" required /></label>
+            : <label>New password<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>}
+          <button className="button auth-submit-button" disabled={busy}>{busy ? 'Please wait…' : token ? 'Update password' : 'Send reset link'}<span>→</span></button>
+          <p className="form-status" role={error ? 'alert' : 'status'}>{error || message}</p>
+        </form>
+        <p className="auth-switch"><Link to="/login">Back to sign in</Link></p>
+      </div></div>
+    </section>
+  );
+}
 
 function useApi(path) {
   const [state, setState] = useState({ loading: true });
@@ -57,7 +112,10 @@ function useApi(path) {
   useEffect(() => { setState({ loading: true }); load(); }, [load]);
   return [state, load];
 }
-const Note = ({ state }) => <p role="status">{state.loading ? 'Loading…' : state.error || (state.data?.length === 0 ? 'No records yet.' : '')}</p>;
+const Note = ({ state }) => {
+  const empty = Array.isArray(state.data) ? state.data.length === 0 : state.data?.items?.length === 0;
+  return <p role="status">{state.loading ? 'Loading…' : state.error || (empty ? 'No records yet.' : '')}</p>;
+};
 
 function WorkspaceSidebar({ role, active }) {
   const isAdmin = role === 'admin';
@@ -139,7 +197,7 @@ export function UserDashboard() {
             {!!requests.length && <div className="request-list">{requests.map((q) => <article className="request-row" key={q._id}>
               <span className="request-indicator" />
               <div className="request-summary"><h3>{q.service}</h3><p>{q.details}</p></div>
-              <div className="request-meta"><span className={`status status-${(q.status || 'new').toLowerCase().replace(/[^a-z0-9-]/g, '')}`}>{q.status || 'new'}</span><small>{q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Request received'}</small></div>
+              <div className="request-meta"><span className={`status status-${(q.status || 'new').toLowerCase().replace(/[^a-z0-9-]/g, '')}`}>{q.status || 'new'}</span><small>{q.updatedAt && q.createdAt && new Date(q.updatedAt) > new Date(q.createdAt) ? `Updated ${new Date(q.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Request received'}</small></div>
             </article>)}</div>}
           </section>
           <section className="requests-panel career-applications-panel" id="career-applications">
@@ -155,7 +213,7 @@ export function UserDashboard() {
               return <article className="request-row career-application-row" key={application._id}>
                 <span className="request-indicator" />
                 <div className="request-summary"><h3>{application.career?.title || 'Career application'}</h3><p>{[application.career?.location, application.career?.type].filter(Boolean).join(' · ') || 'Application submitted'}</p></div>
-                <div className="request-meta"><span className={`status status-${status}`}>{statusLabel}</span><small>Applied {appliedDate}</small></div>
+                <div className="request-meta"><span className={`status status-${status}`}>{statusLabel}</span><small>{application.updatedAt && application.createdAt && new Date(application.updatedAt) > new Date(application.createdAt) ? `Updated ${new Date(application.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : `Applied ${appliedDate}`}</small></div>
               </article>;
             })}</div>}
           </section>
@@ -169,10 +227,10 @@ export function UserDashboard() {
 
 // [name, label, type]
 const types = {
-  blogs: [['title', 'Title'], ['category', 'Category'], ['excerpt', 'Excerpt'], ['content', 'Content', 'textarea'], ['image', 'Image URL'], ['author', 'Author'], ['published', 'Published', 'checkbox']],
-  projects: [['title', 'Title'], ['category', 'Category'], ['description', 'Description', 'textarea'], ['technologies', 'Technologies (comma separated)'], ['image', 'Image URL'], ['link', 'Project URL'], ['featured', 'Featured', 'checkbox']],
-  testimonials: [['name', 'Name'], ['company', 'Company'], ['message', 'Message', 'textarea'], ['rating', 'Rating (1-5)', 'number']],
-  careers: [['title', 'Job title'], ['location', 'Location'], ['type', 'Job type'], ['description', 'Description', 'textarea'], ['open', 'Open', 'checkbox']],
+  blogs: [['title', 'Title'], ['category', 'Category'], ['excerpt', 'Excerpt'], ['content', 'Content (use ## headings, ### subheadings, and - bullets)', 'textarea'], ['image', 'Image URL'], ['author', 'Author'], ['published', 'Published', 'checkbox'], ['isDemo', 'Illustrative demo content', 'checkbox']],
+  projects: [['title', 'Title'], ['category', 'Category'], ['description', 'Description', 'textarea'], ['technologies', 'Technologies (comma separated)'], ['image', 'Image URL'], ['link', 'Project URL'], ['featured', 'Featured', 'checkbox'], ['published', 'Published', 'checkbox'], ['isDemo', 'Illustrative demo content', 'checkbox']],
+  testimonials: [['name', 'Name'], ['company', 'Company'], ['message', 'Message', 'textarea'], ['rating', 'Rating (1-5)', 'number'], ['isDemo', 'Illustrative demo content', 'checkbox']],
+  careers: [['title', 'Job title'], ['location', 'Location'], ['type', 'Job type'], ['description', 'Description', 'textarea'], ['open', 'Open', 'checkbox'], ['isDemo', 'Illustrative demo content', 'checkbox']],
 };
 
 const ADMIN_PAGE_SIZE = 10;
@@ -197,15 +255,27 @@ function AdminPagination({ page, onPageChange, totalItems, label }) {
 }
 
 function Manager({ path }) {
-  const [list, load] = useApi(path);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const query = new URLSearchParams({ page: String(page), limit: String(ADMIN_PAGE_SIZE) });
+  if (search.trim()) query.set('q', search.trim());
+  if (statusFilter) query.set('status', statusFilter);
+  const [list, load] = useApi(`${path}?${query}`);
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState('');
-  const [page, setPage] = useState(1);
   const fields = types[path];
-  const records = list.data || [];
-  const pageCount = Math.max(1, Math.ceil(records.length / ADMIN_PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const visibleRecords = records.slice((currentPage - 1) * ADMIN_PAGE_SIZE, currentPage * ADMIN_PAGE_SIZE);
+  const records = list.data?.items || [];
+  const totalRecords = list.data?.total || 0;
+  const currentPage = list.data?.page || page;
+  useEffect(() => {
+    const lastPage = Math.ceil(totalRecords / ADMIN_PAGE_SIZE);
+    if (!list.loading && lastPage > 0 && page > lastPage) setPage(lastPage);
+  }, [list.loading, page, totalRecords]);
+  const statuses = path === 'blogs' ? [['published', 'Published'], ['draft', 'Draft']]
+    : path === 'projects' ? [['featured', 'Featured'], ['standard', 'Standard'], ['draft', 'Draft']]
+      : path === 'careers' ? [['open', 'Open'], ['closed', 'Closed']]
+        : [];
   async function run(action, done) {
     try { await action(); setMessage(done); setEditing(null); load(); return true; }
     catch (e) { setMessage(e.message); return false; }
@@ -220,32 +290,36 @@ function Manager({ path }) {
   }
   return (
     <section className="manager-panel">
-      <div className="manager-heading"><div><p className="section-kicker">Content studio</p><h2>{path === 'blogs' ? 'Articles' : path === 'projects' ? 'Portfolio projects' : path === 'testimonials' ? 'Client stories' : 'Open roles'}</h2></div><span>{list.data?.length ?? '—'} records</span></div>
+      <div className="manager-heading"><div><p className="section-kicker">Content studio</p><h2>{path === 'blogs' ? 'Articles' : path === 'projects' ? 'Portfolio projects' : path === 'testimonials' ? 'Client stories' : 'Open roles'}</h2></div><span>{list.loading ? '—' : totalRecords} records</span></div>
       <form className="admin-editor" key={editing?._id || 'new'} onSubmit={submit}>
         <div className="editor-heading"><h3>{editing ? 'Edit entry' : 'Create a new entry'}</h3><p>{editing ? 'Update the details below and save your changes.' : 'Add a new item to your Sernite website.'}</p></div>
         {fields.map(([n, label, t = 'text']) => (
           <label className={t === 'textarea' ? 'editor-field-wide' : t === 'checkbox' ? 'editor-checkbox' : ''} key={n}>{label}{t === 'textarea'
             ? <textarea name={n} rows="4" required defaultValue={editing?.[n]} />
-            : <input name={n} type={t} min="1" max={t === 'number' ? 5 : undefined} required={n === 'title' || n === 'name' || n === 'category' || n === 'location'} defaultValue={editing?.[n]} defaultChecked={editing ? editing[n] : n === 'open'} />}</label>
+            : <input name={n} type={t} min="1" max={t === 'number' ? 5 : undefined} required={n === 'title' || n === 'name' || n === 'category' || n === 'location'} defaultValue={editing?.[n]} defaultChecked={editing ? editing[n] : n === 'open' || n === 'published'} />}</label>
         ))}
         <div className="editor-actions"><button className="button">Save entry <span>→</span></button>{editing && <button className="tab" type="button" onClick={() => setEditing(null)}>Cancel</button>}</div>
       </form>
       <p className="admin-feedback" role="status">{message}</p>
       <Note state={list} />
+      <div className="admin-list-filters">
+        <label>Search records<input type="search" value={search} placeholder="Search title, description, or category" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></label>
+        {statuses.length > 0 && <label>Filter by status<select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}><option value="">All statuses</option>{statuses.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>}
+      </div>
       {!!records.length && <>
         <div className="admin-table-wrap" role="region" aria-label={`${path} records`} tabIndex={0}>
           <table className="admin-record-table">
             <thead><tr><th scope="col">Record</th><th scope="col">Category / context</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
-            <tbody>{visibleRecords.map((item) => {
+            <tbody>{records.map((item) => {
               const recordStatus = path === 'blogs' ? (item.published ? 'Published' : 'Draft')
-                : path === 'projects' ? (item.featured ? 'Featured' : 'Standard')
+                : path === 'projects' ? (item.published === false ? 'Draft' : item.featured ? 'Featured' : 'Standard')
                   : path === 'testimonials' ? (item.rating ? `${item.rating} / 5 rating` : 'No rating')
                     : (item.open ? 'Open' : 'Closed');
-              const statusActive = path === 'blogs' ? item.published : path === 'projects' ? item.featured : path === 'careers' ? item.open : false;
+              const statusActive = path === 'blogs' ? item.published : path === 'projects' ? item.published !== false : path === 'careers' ? item.open : false;
               const context = path === 'testimonials' ? item.company : path === 'careers' ? [item.location, item.type].filter(Boolean).join(' · ') : item.category;
               const summary = path === 'blogs' ? item.excerpt : path === 'projects' ? item.description : path === 'testimonials' ? item.message : item.description;
               return <tr key={item._id}>
-                <td data-label="Record"><div className="admin-table-record"><strong>{item.title || item.name}</strong><small>{summary || (path === 'projects' ? item.technologies?.join(' · ') : '') || '—'}</small></div></td>
+                <td data-label="Record"><div className="admin-table-record"><strong>{item.title || item.name}{isIllustrativeSample(item) && <span className="sample-content-label">Demo</span>}</strong><small>{summary || (path === 'projects' ? item.technologies?.join(' · ') : '') || '—'}</small></div></td>
                 <td data-label="Category / context">{context || '—'}</td>
                 <td data-label="Status"><span className={`admin-table-badge${statusActive ? ' is-active' : ''}`}>{recordStatus}</span></td>
                 <td data-label="Actions"><div className="admin-table-actions">
@@ -257,7 +331,7 @@ function Manager({ path }) {
             })}</tbody>
           </table>
         </div>
-        <AdminPagination page={currentPage} onPageChange={setPage} totalItems={records.length} label="records" />
+        <AdminPagination page={currentPage} onPageChange={setPage} totalItems={totalRecords} label="records" />
       </>}
     </section>
   );
@@ -286,9 +360,10 @@ export function ContentPreview() {
             {item.excerpt && <p className="content-preview-excerpt">{item.excerpt}</p>}
             {item.description && <p className="content-preview-excerpt">{item.description}</p>}
             {item.message && <blockquote>{item.message}</blockquote>}
-            {item.content && <p className="content-preview-text">{item.content}</p>}
+            {item.content && <div className="content-preview-text">{parseArticleContent(item.content).map((block, index) => block.type === 'heading' ? <h2 key={index}>{block.text}</h2> : block.type === 'subheading' ? <h3 key={index}>{block.text}</h3> : block.type === 'list' ? <ul key={index}>{block.items.map((entry) => <li key={entry}>{entry}</li>)}</ul> : <p key={index}>{block.text}</p>)}</div>}
             {item.technologies?.length > 0 && <p className="content-preview-meta">Technologies: {item.technologies.join(' · ')}</p>}
             {item.rating && <p className="content-preview-meta">Rating: {item.rating}/5</p>}
+            {isIllustrativeSample(item) && <span className="sample-content-label">Illustrative sample · not real client or job content</span>}
             {item.link && /^https?:\/\//i.test(item.link) && <a className="text-link" href={item.link} target="_blank" rel="noreferrer">Open project link ↗</a>}
             <span className={`content-publish-state ${item.published || item.featured || item.open ? 'is-active' : ''}`}>{item.published ? 'Published' : item.featured ? 'Featured' : item.open ? 'Open' : 'Draft / not featured'}</span>
           </div>
@@ -300,24 +375,57 @@ export function ContentPreview() {
 
 // Inquiries, contacts and applications share view, status and delete
 function Submissions({ path, statuses }) {
-  const [list, load] = useApi(path);
-  const [error, setError] = useState('');
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const query = new URLSearchParams({ page: String(page), limit: String(ADMIN_PAGE_SIZE) });
+  if (search.trim()) query.set('q', search.trim());
+  if (statusFilter) query.set('status', statusFilter);
+  const [list, load] = useApi(`${path}?${query}`);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
   const [expandedId, setExpandedId] = useState(null);
-  const records = list.data || [];
-  const pageCount = Math.max(1, Math.ceil(records.length / ADMIN_PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const visibleRecords = records.slice((currentPage - 1) * ADMIN_PAGE_SIZE, currentPage * ADMIN_PAGE_SIZE);
+  const [statusUpdates, setStatusUpdates] = useState({});
+  const records = list.data?.items || [];
+  const totalRecords = list.data?.total || 0;
+  const currentPage = list.data?.page || page;
+  useEffect(() => {
+    const lastPage = Math.ceil(totalRecords / ADMIN_PAGE_SIZE);
+    if (!list.loading && lastPage > 0 && page > lastPage) setPage(lastPage);
+  }, [list.loading, page, totalRecords]);
   const run = (action) => action().then(load).catch((e) => setError(e.message));
+  async function updateStatus(item, nextStatus) {
+    const previousStatus = item.status;
+    setStatusUpdates((current) => ({ ...current, [item._id]: nextStatus }));
+    setError('');
+    setMessage('');
+    try {
+      const result = await api(`${path}/${item._id}`, 'PATCH', { status: nextStatus });
+      const mailStatus = result.notifications?.submitter;
+      setMessage(mailStatus === 'sent' ? 'Status updated and applicant notified by email.'
+        : mailStatus === 'not_configured' ? 'Status updated. Email notifications are not configured.'
+          : mailStatus === 'failed' ? 'Status updated, but the notification email failed to send.'
+            : 'Status updated.');
+      await load();
+    } catch (requestError) {
+      setStatusUpdates((current) => ({ ...current, [item._id]: previousStatus }));
+      setError(requestError.message);
+    }
+  }
   return (
     <section className="admin-records">
       <p className="admin-feedback" role="alert">{error}</p>
+      <p className="admin-feedback is-success" role="status">{message}</p>
       <Note state={list} />
+      <div className="admin-list-filters">
+        <label>Search submissions<input type="search" value={search} placeholder="Search name, email, request, or details" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></label>
+        <label>Filter by status<select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}><option value="">All statuses</option>{statuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></label>
+      </div>
       {!!records.length && <>
         <div className="admin-table-wrap" role="region" aria-label={`${path} submissions`} tabIndex={0}>
           <table className="admin-record-table submission-record-table">
             <thead><tr><th scope="col">Contact</th><th scope="col">Request</th><th scope="col">Received</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
-            <tbody>{visibleRecords.map((item) => {
+            <tbody>{records.map((item) => {
               const isExpanded = expandedId === item._id;
               const received = item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
               const requestType = item.service || item.subject || (path === 'applications' ? item.career?.title || 'Job application' : 'Contact message');
@@ -326,10 +434,10 @@ function Submissions({ path, statuses }) {
                 : item.company || item.budget || 'Project inquiry';
               return <Fragment key={item._id}>
                 <tr>
-                  <td data-label="Contact"><div className="admin-table-record"><strong>{item.name || 'Unnamed contact'}</strong><small>{item.email ? <a href={`mailto:${item.email}`}>{item.email}</a> : 'No email'}{item.phone && <> · {item.phone}</>}</small></div></td>
+                  <td data-label="Contact"><div className="admin-table-record"><strong>{item.name || 'Unnamed contact'}{isIllustrativeSample(item) && <span className="sample-content-label">Demo</span>}</strong><small>{item.email ? <a href={`mailto:${item.email}`}>{item.email}</a> : 'No email'}{item.phone && <> · {item.phone}</>}</small></div></td>
                   <td data-label="Request"><div className="admin-table-record"><strong>{requestType}</strong><small>{requestContext}</small></div></td>
                   <td className="admin-table-date" data-label="Received">{received}</td>
-                  <td data-label="Status"><select className="admin-status-select" aria-label={`Set status for ${item.name || 'submission'}`} value={item.status || 'new'} onChange={(e) => run(() => api(`${path}/${item._id}`, 'PATCH', { status: e.target.value }))}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></td>
+                  <td data-label="Status"><select className={`admin-status-select status status-${(statusUpdates[item._id] || item.status || 'new').toLowerCase().replace(/[^a-z0-9-]/g, '')}`} aria-label={`Set status for ${item.name || 'submission'}`} value={statusUpdates[item._id] || item.status || 'new'} onChange={(e) => updateStatus(item, e.target.value)}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></td>
                   <td data-label="Actions"><div className="admin-table-actions">
                     <button type="button" className="admin-table-action" aria-expanded={isExpanded} onClick={() => setExpandedId(isExpanded ? null : item._id)}>{isExpanded ? 'Hide' : 'Details'}</button>
                     <button type="button" className="admin-table-action is-danger" onClick={() => window.confirm('Delete this record?') && run(() => api(`${path}/${item._id}`, 'DELETE'))}>Delete</button>
@@ -344,7 +452,7 @@ function Submissions({ path, statuses }) {
             })}</tbody>
           </table>
         </div>
-        <AdminPagination page={currentPage} onPageChange={(nextPage) => { setPage(nextPage); setExpandedId(null); }} totalItems={records.length} label="submissions" />
+        <AdminPagination page={currentPage} onPageChange={(nextPage) => { setPage(nextPage); setExpandedId(null); }} totalItems={totalRecords} label="submissions" />
       </>}
     </section>
   );
@@ -361,7 +469,7 @@ export function AdminDashboard() {
     Contact: ['Contact messages', 'INBOUND CONTACT'],
     Inquiry: ['Quote requests', 'PROJECT INQUIRIES'],
     Blog: ['Published articles', 'CONTENT LIBRARY'],
-    Project: ['Portfolio projects', 'FEATURED WORK'],
+    Project: ['Published projects', 'PUBLISHED WORK'],
     Testimonial: ['Client stories', 'SOCIAL PROOF'],
     Application: ['Job applications', 'CAREER PIPELINE'],
   };
@@ -374,7 +482,8 @@ export function AdminDashboard() {
           <div className="admin-overview-heading"><div><p className="section-kicker">At a glance</p><h2>Workspace overview</h2></div><button type="button" className="refresh-button" onClick={reload}>Refresh data <span>↻</span></button></div>
           <Note state={stats} />
           <div className="stats-grid">{Object.entries(statLabels).map(([key, [label, tag]]) => <article key={key}><span>{tag}</span><h3>{stats.loading ? '—' : stats.data?.[key] ?? '—'}</h3><p>{label}</p></article>)}</div>
-          <div className="admin-shortcuts"><Link to="/admin/inquiries"><span className="shortcut-mark">01</span><span><strong>Review incoming requests</strong><small>View messages and update their status.</small></span><i>↗</i></Link><Link to="/admin?section=blogs"><span className="shortcut-mark">02</span><span><strong>Keep the site current</strong><small>Update articles, projects and company content.</small></span><i>↗</i></Link></div>
+          <div className="admin-shortcuts"><Link to="/admin/inquiries"><span className="shortcut-mark">01</span><span><strong>Review incoming requests</strong><small>View messages and update their status.</small></span><i>↗</i></Link><Link to="/admin?section=blogs"><span className="shortcut-mark">02</span><span><strong>Keep the site current</strong><small>Update articles, projects, testimonials and careers.</small></span><i>↗</i></Link></div>
+          <p className="static-content-note">About, team, industries, FAQ, and case-study copy is maintained in the frontend source and requires a site deployment.</p>
         </>}
         {['blogs', 'projects', 'testimonials', 'careers'].includes(section) && <Manager key={section} path={section} />}
         {section === 'applications' && <Submissions path={section} statuses={['new', 'shortlisted', 'rejected']} />}
