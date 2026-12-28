@@ -137,7 +137,7 @@ The API sends submission confirmations, team alerts, status updates, and passwor
 
 ## Tests
 
-Run `npm test` from each application directory. Backend tests cover pagination/filter helpers, inquiry resource validation, consultation request validation and route access; frontend tests cover article formatting, sample labels, and sign-in error handling.
+Run `npm test` from each application directory. Backend tests cover pagination/filter helpers, inquiry resource validation, consultation request validation, route access, and dashboard stats with legacy content; frontend tests cover article formatting, sample labels, and sign-in error handling.
 
 ## API documentation
 

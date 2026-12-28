@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Career, Project } from './models.js';
+import { Career, Project, Testimonial } from './models.js';
 import { buildListFilter } from './pagination.js';
 import { trustedFilter } from './queryFilters.js';
 
@@ -12,6 +12,13 @@ test('trusted server filters preserve nested Mongo operators during Mongoose san
   projectQuery._castConditions();
   assert.equal(projectQuery.error(), undefined);
   assert.equal(projectQuery.getFilter().$or[1].published.$exists, false);
+
+  const testimonialQuery = Testimonial.countDocuments(trustedFilter({
+    $or: [{ published: true }, { published: { $exists: false } }],
+  })).setOptions({ sanitizeFilter: true });
+  testimonialQuery._castConditions();
+  assert.equal(testimonialQuery.error(), undefined);
+  assert.equal(testimonialQuery.getFilter().$or[1].published.$exists, false);
 
   const careerFilter = trustedFilter({
     open: true,

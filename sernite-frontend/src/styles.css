@@ -3397,3 +3397,214 @@ main > section.services-page-hero .services-page-copy h1 {
   .client-milestones li small { grid-column: 2; text-align: left; }
   .brief-review { padding: 13px; }
 }
+
+.workspace-page {
+  --workspace-border: #dfe4dc;
+  --workspace-border-strong: #cbd4ca;
+  --workspace-wash: #f6f7f3;
+  --workspace-ink: #29362e;
+  --workspace-muted: #68746b;
+}
+
+.workspace-content input:not([type="checkbox"]):not([type="radio"]),
+.workspace-content select,
+.workspace-content textarea,
+.service-discovery input,
+.service-discovery select,
+.faq-topic-filter select {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 11px 13px;
+  border: 1px solid var(--workspace-border-strong, #cbd4ca);
+  border-radius: 6px;
+  background-color: #fff;
+  color: var(--workspace-ink, #29362e);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+
+.workspace-content textarea { min-height: 112px; resize: vertical; }
+.workspace-content select,
+.service-discovery select,
+.faq-topic-filter select {
+  appearance: none;
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%2368746b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 13px center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+}
+
+.workspace-content input:not([type="checkbox"]):not([type="radio"]):focus,
+.workspace-content select:focus,
+.workspace-content textarea:focus,
+.service-discovery input:focus,
+.service-discovery select:focus,
+.faq-topic-filter select:focus {
+  border-color: #b45c29;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(180, 92, 41, .12);
+}
+
+.workspace-content input::placeholder,
+.service-discovery input::placeholder { color: #899289; opacity: 1; }
+
+.workspace-content .admin-list-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: end;
+  gap: 16px;
+  margin: 22px 0;
+  padding: 18px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 8px;
+  background: var(--workspace-wash);
+}
+
+.workspace-content .admin-list-filters label,
+.service-discovery label,
+.faq-topic-filter {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  color: #46534a;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.workspace-content .admin-list-filters input,
+.workspace-content .admin-list-filters select { min-height: 46px; }
+
+.service-discovery {
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--workspace-border, #dfe4dc);
+  border-radius: 8px;
+  background: var(--workspace-wash, #f6f7f3);
+}
+
+.service-discovery > p { align-self: center; margin: 0; }
+.service-discovery .text-link { align-self: center; margin: 0; }
+
+.workspace-content .manager-panel {
+  border-color: var(--workspace-border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(34, 48, 37, .035);
+}
+
+.workspace-content .manager-heading { border-color: var(--workspace-border); }
+.workspace-content .admin-editor,
+.workspace-content .inquiry-workspace-editor {
+  border: 1px solid var(--workspace-border);
+  border-radius: 8px;
+  background: var(--workspace-wash);
+}
+
+.workspace-content .admin-editor input:not([type="checkbox"]),
+.workspace-content .admin-editor textarea { background: #fff; }
+
+.workspace-content .admin-overview-heading {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--workspace-border);
+}
+
+.admin-layout .stats-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  grid-auto-rows: 1fr;
+  gap: 12px;
+  border: 0;
+}
+
+.admin-layout .stats-grid article,
+.admin-layout .stats-grid article:first-child {
+  min-height: 144px;
+  height: 100%;
+  padding: 18px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.admin-layout .stats-grid h3 { margin: 18px 0 0; }
+.admin-layout .stats-grid p { margin: 6px 0 0; }
+
+.workspace-content .admin-shortcuts > a,
+.inquiry-pipeline article,
+.workspace-content .managed-card,
+.admin-table-wrap,
+.workspace-content .admin-table-action,
+.workspace-content .admin-status-select,
+.workspace-content .refresh-button,
+.workspace-content .admin-pagination button,
+.workspace-content .inquiry-switcher {
+  border-color: var(--workspace-border);
+  border-radius: 8px;
+}
+
+.workspace-content .admin-shortcuts > a { min-height: 96px; }
+.inquiry-pipeline article { min-height: 74px; }
+.workspace-content .admin-table-wrap { overflow: auto; }
+.workspace-content .admin-table-action { min-height: 36px; }
+.workspace-content .admin-status-select {
+  width: auto;
+  min-width: 120px;
+  min-height: 40px;
+}
+
+.workspace-content .inquiry-switcher {
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px;
+  border: 1px solid var(--workspace-border);
+  background: var(--workspace-wash);
+}
+
+.workspace-content .inquiry-switcher button { min-height: 40px; border-radius: 6px; }
+.workspace-content .inquiry-switcher button.selected {
+  background: #fff;
+  color: #914719;
+  box-shadow: 0 1px 4px rgba(41, 54, 46, .1);
+}
+
+.workspace-content .admin-details-row > td { background: var(--workspace-wash); }
+.workspace-content .admin-details-panel {
+  border-color: var(--workspace-border);
+  border-radius: 0 0 8px 8px;
+}
+
+.workspace-content input:focus-visible,
+.workspace-content select:focus-visible,
+.workspace-content textarea:focus-visible,
+.service-discovery input:focus-visible,
+.service-discovery select:focus-visible,
+.faq-topic-filter select:focus-visible {
+  outline: 3px solid rgba(180, 92, 41, .2);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .workspace-content .admin-list-filters { grid-template-columns: minmax(0, 1fr); gap: 13px; padding: 14px; }
+  .admin-layout .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .admin-layout .stats-grid article,
+  .admin-layout .stats-grid article:first-child { min-height: 124px; padding: 14px; }
+  .workspace-content .inquiry-switcher { width: 100%; }
+  .workspace-content .inquiry-switcher button { min-width: 0; }
+  .workspace-content .admin-table-wrap { overflow: visible; border: 0; background: transparent; }
+}
+
+@media (max-width: 520px) {
+  .workspace-content .admin-list-filters { margin: 16px 0; }
+  .service-discovery { padding: 14px; }
+}
+
+@media (min-width: 981px) {
+  .admin-layout .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (min-width: 721px) and (max-width: 980px) {
+  .admin-layout .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -208,7 +208,7 @@ router.get('/admin/stats', admin, async (req, res) => {
     M.Inquiry.countDocuments(trustedFilter({ isDemo: { $ne: true } })),
     M.Blog.countDocuments({ published: true }),
     M.Project.countDocuments(trustedFilter({ $or: [{ published: true }, { published: { $exists: false } }] })),
-    M.Testimonial.countDocuments({ $or: [{ published: true }, { published: { $exists: false } }] }),
+    M.Testimonial.countDocuments(trustedFilter({ $or: [{ published: true }, { published: { $exists: false } }] })),
     M.Application.countDocuments(),
     M.MeetingRequest.countDocuments(),
     M.Contact.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
