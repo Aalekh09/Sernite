@@ -19,6 +19,7 @@ All routes are under `/api`. Protected routes require `Authorization: Bearer <to
 | `POST /auth/password-reset`, `POST /auth/password-reset/:token` | Public; reset links require configured SMTP |
 | `GET /auth/me` | Signed-in user or admin |
 | `GET /blogs`, `/projects`, `/testimonials`, `/careers` (and `GET /:id`) | Public |
+| `GET /search?q=...&limit=...` | Public; searches published articles and projects, up to 12 of each |
 | `POST /blogs`, `/projects`, `/testimonials`, `/careers`; `PUT /:id`; `DELETE /:id` | Admin |
 | `POST /contacts`, `/inquiries`, `/meeting-requests` | Public; optional user token |
 | `POST /applications` | Signed-in user |
@@ -35,4 +36,5 @@ Consultation requests store a preferred local date, time and timezone. They are 
 Public career listings hide demo roles and support `page`, `limit`, and title search through `q`.
 
 Admin list endpoints accept `page`, `limit` (maximum 100), `q`, and `status` query parameters and return `{ items, total, page, limit, pages }`. Requests without those parameters keep the existing array response. Project content now has an explicit `published` flag; existing records without the field remain public until an admin changes their visibility.
+The public global search requires at least two characters and matches every query term across published article and project fields. It returns concise results; the frontend also searches its service, industry, and illustrative case-study catalogs.
 Projects may include optional case-study fields (`challenge`, `role`, `approach`, and `outcome`). The public detail page is available only when all four fields are present on a published project. Publish outcome claims only after verification. Testimonials support drafts; older records without a `published` field remain visible.

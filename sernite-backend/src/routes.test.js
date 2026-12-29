@@ -46,6 +46,54 @@ test('consultation request lists require their respective authentication', async
   }
 });
 
+test('public global search requires two characters, searches every term, and returns concise published content', async () => {
+  const originalBlogFind = M.Blog.find;
+  const originalProjectFind = M.Project.find;
+  let articleFilter;
+  let projectFilter;
+  let articleLimit;
+  let projectLimit;
+  const query = (items, setLimit) => ({
+    select() { return this; },
+    sort() { return this; },
+    limit(value) { setLimit(value); return this; },
+    lean() { return Promise.resolve(items); },
+  });
+  M.Blog.find = (filter) => {
+    articleFilter = filter;
+    return query([{ title: 'Retail operations' }], (value) => { articleLimit = value; });
+  };
+  M.Project.find = (filter) => {
+    projectFilter = filter;
+    return query([{ title: 'Stock visibility', description: 'x'.repeat(500) }], (value) => { projectLimit = value; });
+  };
+
+  const app = express();
+  app.use('/api', routes);
+  const server = app.listen(0);
+  await once(server, 'listening');
+
+  try {
+    const base = `http://127.0.0.1:${server.address().port}/api/search`;
+    const invalid = await fetch(`${base}?q=x`);
+    assert.equal(invalid.status, 400);
+
+    const response = await fetch(`${base}?q=retail%20inventory&limit=100`);
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.articles[0].title, 'Retail operations');
+    assert.equal(data.projects[0].description.length, 320);
+    assert.equal(articleLimit, 12);
+    assert.equal(projectLimit, 12);
+    assert.deepEqual(articleFilter.$and.map((condition) => Object.values(condition.$or[0])[0].source), ['retail', 'inventory']);
+    assert.deepEqual(projectFilter.$and.map((condition) => Object.values(condition.$or[0])[0].source), ['retail', 'inventory']);
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    M.Blog.find = originalBlogFind;
+    M.Project.find = originalProjectFind;
+  }
+});
+
 test('admin stats returns all dashboard counts with legacy testimonials', async () => {
   const methods = [
     [M.Admin, 'findById'],

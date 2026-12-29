@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { services } from './data.js';
+import { industryProfiles } from './industryData.js';
 import { api, notificationMessage } from './auth.js';
-import { editorialImages, heroImages, industryImages, serviceImages } from './visuals.js';
+import { editorialImages, heroImages, serviceImages } from './visuals.js';
 import { isIllustrativeSample } from './contentLabels.js';
 
 // Loads published records and keeps their existing API-driven content.
@@ -134,8 +135,8 @@ const IndustriesPreview = () => (
   <section className="industries-preview">
     <div className="records-heading"><div><p className="section-kicker">Industries we serve</p><h2>Made for the way<br />your world works.</h2></div><Link className="text-link" to="/industries">Explore industries <span>→</span></Link></div>
     <div className="industry-grid">
-      {industryImages.slice(0, 4).map(({ title, image, line }, index) => <Link className={`industry-card industry-card-${index + 1}`} key={title} to="/industries">
-        <img src={image} alt="" loading="lazy" /><span className="industry-shade" /><span className="industry-index">0{index + 1} / SECTOR</span><span className="industry-copy"><small>{line}</small><strong>{title}</strong><i>↗</i></span>
+      {industryProfiles.slice(0, 4).map((industry, index) => <Link className={`industry-card industry-card-${index + 1}`} key={industry.slug} to={`/industries/${industry.slug}`} aria-label={`Explore ${industry.title} capabilities`}>
+        <img src={industry.image} alt="" loading="lazy" /><span className="industry-shade" /><span className="industry-index">0{index + 1} / SECTOR</span><span className="industry-copy"><small>{industry.line}</small><strong>{industry.title}</strong><i>↗</i></span>
       </Link>)}
     </div>
   </section>
@@ -353,6 +354,17 @@ function RelatedProjects({ service }) {
   );
 }
 
+function RelatedIndustries({ service }) {
+  const industries = industryProfiles.filter((industry) => industry.services.includes(service.slug));
+  if (!industries.length) return null;
+
+  return <section className="content-section service-industry-section">
+    <div className="records-heading"><div><p className="section-kicker">Industry context</p><h2>Where this capability may fit.</h2></div><Link className="text-link" to="/industries">Explore industries <span>→</span></Link></div>
+    <p className="service-industry-note">These are common areas to explore, not claims about completed client work.</p>
+    <div className="service-industry-grid">{industries.map((industry) => <Link className="service-industry-card" key={industry.slug} to={`/industries/${industry.slug}`}><span>{industry.line}</span><strong>{industry.title}</strong><p>{industry.cardDescription}</p><i aria-hidden="true">↗</i></Link>)}</div>
+  </section>;
+}
+
 export function Service() {
   const { slug } = useParams();
   const s = services.find((x) => x.slug === slug);
@@ -384,6 +396,7 @@ export function Service() {
       <section className="content-section service-benefits"><div className="service-benefits-layout"><div className="service-benefits-heading"><p className="section-kicker">Business outcomes / 03</p><h2>Designed to make a difference.</h2><p>Success means making a measurable difference to the people and processes behind the product.</p><span className="outcome-signature">OUTCOMES, NOT OUTPUTS <i>↗</i></span></div><div className="benefit-grid">{s.benefits.map((benefit, i) => <article className="benefit-card" key={benefit.title}><span className="benefit-index">0{i + 1}</span><div><h3>{benefit.title}</h3><p>{benefit.detail}</p></div><span className="benefit-arrow" aria-hidden="true">↗</span></article>)}</div></div></section>
       <section className="content-section dark-process"><div className="process-section-heading"><div><p className="section-kicker light">Our approach / 04</p><h2>A clear path from idea to impact.</h2><p className="process-intro">A focused workflow, with the right decisions made together at every stage.</p></div><span className="process-orbit" aria-hidden="true"><i>→</i></span></div><div className="process-grid">{s.steps.map((step, i) => <article className="process-card" key={step}><div className="process-card-top"><span>PHASE 0{i + 1}</span><span className="process-number">0{i + 1}</span></div><div className="process-card-body"><h3>{step}</h3><p>{s.stepDetails[i]}</p></div><div className="process-progress"><span style={{ width: `${((i + 1) / s.steps.length) * 100}%` }} /></div></article>)}</div></section>
       <section className="content-section tech-callout"><p className="section-kicker">Technology & tools</p><h2>Chosen for your requirements.</h2><p>We select tools based on scale, team capability and long-term maintainability—not trends.</p><div className="service-tech-tags">{s.tech.split(', ').map((tech) => <span key={tech}>{tech}</span>)}</div></section>
+      <RelatedIndustries service={s} />
       <RelatedProjects service={s} />
       <section className="service-cta"><div><p className="section-kicker light">Ready to move forward?</p><h2>Let’s solve the right problem.</h2><p>Tell us what your team needs. We’ll help you shape a practical next step.</p></div><Link className="button button-light" to={`/quote?service=${encodeURIComponent(s.name)}`}>Request a quote <span>→</span></Link></section>
     </>

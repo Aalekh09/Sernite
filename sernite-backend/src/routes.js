@@ -32,6 +32,13 @@ function visibleContentFilter(req, path, publicFilter) {
   return trustedFilter(filter);
 }
 
+function buildGlobalSearchFilter(base, fields, query) {
+  return query.split(/\s+/).filter(Boolean).reduce(
+    (filter, term) => buildListFilter({ base: filter, fields }, { search: term }),
+    base,
+  );
+}
+
 async function sendFormEmails(path, record) {
   let career;
   if (path === 'applications') career = await M.Career.findById(record.career).select('title');
@@ -126,6 +133,31 @@ content('blogs', M.Blog, ['title', 'category', 'excerpt', 'content', 'image', 'a
 content('projects', M.Project, ['title', 'category', 'description', 'challenge', 'role', 'approach', 'outcome', 'technologies', 'image', 'link', 'featured', 'published', 'isDemo'], { $or: [{ published: true }, { published: { $exists: false } }] }, ['title', 'category', 'description', 'challenge', 'role', 'approach', 'outcome', 'technologies']);
 content('testimonials', M.Testimonial, ['name', 'company', 'message', 'rating', 'published', 'isDemo'], { $or: [{ published: true }, { published: { $exists: false } }] }, ['name', 'company', 'message']);
 content('careers', M.Career, ['title', 'location', 'type', 'description', 'open', 'isDemo'], { open: true }, ['title']);
+
+router.get('/search', async (req, res) => {
+  const options = parseListOptions(req.query);
+  if (options.search.length < 2) return res.status(400).json({ message: 'Search query must contain at least two characters' });
+
+  const limit = Math.min(options.limit, 12);
+  const articleFilter = trustedFilter(buildGlobalSearchFilter(
+    { published: true },
+    ['title', 'category', 'excerpt', 'author'],
+    options.search,
+  ));
+  const projectFilter = trustedFilter(buildGlobalSearchFilter(
+    { $or: [{ published: true }, { published: { $exists: false } }] },
+    ['title', 'category', 'description', 'challenge', 'role', 'approach', 'outcome', 'technologies'],
+    options.search,
+  ));
+  const [articles, projects] = await Promise.all([
+    M.Blog.find(articleFilter).select('title category excerpt author image isDemo createdAt').sort(newest).limit(limit).lean(),
+    M.Project.find(projectFilter).select('title category description technologies image link featured isDemo').sort(newest).limit(limit).lean(),
+  ]);
+  res.json({
+    articles,
+    projects: projects.map((project) => ({ ...project, description: project.description?.slice(0, 320) || '' })),
+  });
+});
 
 // Forms: visitors submit, admin manages
 function forms(path, Model, fields) {

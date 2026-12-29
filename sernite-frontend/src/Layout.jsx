@@ -6,7 +6,7 @@ import { services } from './data.js';
 const links = [['/', 'Home'], ['/services', 'Services'], ['/portfolio', 'Work'], ['/about', 'Company'], ['/contact', 'Contact']];
 const explore = [['/industries', 'Industries'], ['/portfolio', 'Portfolio'], ['/projects', 'Projects'], ['/case-studies', 'Case studies']];
 const company = [['/about', 'About Sernite'], ['/team', 'Our team'], ['/careers', 'Careers'], ['/contact', 'Contact']];
-const resources = [['/blog', 'Articles'], ['/testimonials', 'Testimonials'], ['/faq', 'FAQs'], ['/quote', 'Request a quote']];
+const resources = [['/search', 'Search the site'], ['/blog', 'Articles'], ['/testimonials', 'Testimonials'], ['/faq', 'FAQs'], ['/quote', 'Request a quote']];
 const COOKIE_CONSENT_KEY = 'sernite-cookie-consent';
 
 export default function Layout() {
@@ -89,7 +89,7 @@ export default function Layout() {
           <button className="menu" aria-expanded={open} aria-label="Toggle navigation" onClick={() => setOpen(!open)}><span /><span /><span /></button>
           <nav className={open ? 'open' : ''}>
             <div className="nav-links">{links.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}</div>
-            <div className="nav-actions">{session().token ? <><NavLink className="nav-dashboard" to={session().role === "admin" ? "/admin" : "/dashboard"}>Dashboard</NavLink><button className="text-button" onClick={() => { logout(); window.location.assign("/"); }}>Log out</button></> : <><NavLink className="login-link" to="/login">Sign in</NavLink><NavLink className="nav-cta" to="/quote">Get a quote</NavLink></>}</div>
+            <div className="nav-actions">{session().token ? <><NavLink className="nav-dashboard" to={session().role === "admin" ? "/admin" : "/dashboard"}>Dashboard</NavLink><NavLink className="site-search-link" to="/search" aria-label="Search services, industries, articles, and case studies">Search</NavLink><button className="text-button" onClick={() => { logout(); window.location.assign("/"); }}>Log out</button></> : <><NavLink className="site-search-link" to="/search" aria-label="Search services, industries, articles, and case studies">Search</NavLink><NavLink className="login-link" to="/login">Sign in</NavLink><NavLink className="nav-cta" to="/quote">Get a quote</NavLink></>}</div>
           </nav>
         </div>
       </header>

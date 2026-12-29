@@ -88,9 +88,89 @@ const legacySampleProjectDescriptions = new Map([
   ['[Sample] Finance operations workspace', 'Illustrative demo project, not client work. A concept for organizing onboarding steps and operational reporting.'],
 ]);
 
+const seededSampleProjectDescriptions = new Map([
+  ['[Sample] Retail inventory dashboard', 'Concept project, not client work. A retail operations dashboard bringing store and online stock into one reviewable view, with low-stock alerts and a clear way to investigate mismatches.'],
+  ['[Sample] Clinic appointment portal', 'Concept project, not client work. An appointment-booking experience with searchable availability, patient-friendly reminders, and staff tools for managing schedule changes.'],
+  ['[Sample] Learning progress workspace', 'Concept project, not client work. A learning workspace bringing course progress, upcoming assignments, and support actions into one accessible dashboard.'],
+  ['[Sample] Delivery tracking experience', 'Concept project, not client work. A delivery-tracking experience with milestone updates, delivery windows, and clear exception handling for customers and support teams.'],
+  ['[Sample] Finance operations workspace', 'Concept project, not client work. A finance operations workspace for tracking onboarding steps, outstanding documents, and audit-ready status changes.'],
+]);
+
+const professionalCopy = new Map([
+  ['[Sample] Product Designer', {
+    title: 'Product Designer',
+    description: 'Illustrative role description for preview only; this is not an open vacancy. Shape accessible product experiences through research, interaction design, prototyping, and close collaboration with engineering.',
+  }],
+  ['[Sample] Full Stack Engineer', {
+    title: 'Full Stack Engineer',
+    description: 'Illustrative role description for preview only; this is not an open vacancy. Build and maintain reliable web applications, APIs, and data workflows with a focus on quality, security, and clear documentation.',
+  }],
+  ['[Sample] QA Engineer', {
+    title: 'Quality Assurance Engineer',
+    description: 'Illustrative role description for preview only; this is not an open vacancy. Strengthen product quality through risk-based test planning, thoughtful exploratory testing, and maintainable automation.',
+  }],
+  ['[Sample] Cloud Engineer', {
+    title: 'Cloud Engineer',
+    description: 'Illustrative role description for preview only; this is not an open vacancy. Help design and operate secure, observable cloud environments with repeatable deployment and recovery practices.',
+  }],
+  ['[Sample] Project Coordinator', {
+    title: 'Project Coordinator',
+    description: 'Illustrative role description for preview only; this is not an open vacancy. Support predictable delivery through clear communication, organized decisions, and visible project actions.',
+  }],
+  ['[Sample] Retail inventory dashboard', {
+    title: 'Retail Inventory Operations Dashboard',
+    description: 'An illustrative retail operations concept that brings store and online stock into a single review workflow, with low-stock visibility and tools to investigate inventory discrepancies.',
+    challenge: 'Retail teams need a dependable way to review inventory across store and online channels without relying on disconnected views.',
+    role: 'Illustrative product and engineering team responsible for discovery, interface design, application development, and validation planning.',
+    approach: 'Define a shared inventory view, make low-stock items easy to prioritize, and provide context for investigating mismatches before teams take action.',
+    outcome: 'Illustrative target: make stock status and follow-up actions easier to review. This concept has no real client engagement or measured results.',
+  }],
+  ['[Sample] Clinic appointment portal', {
+    title: 'Patient Appointment Scheduling Portal',
+    description: 'An illustrative scheduling concept for browsing appointment availability, managing booking changes, and providing clear reminders through a patient-friendly interface.',
+    challenge: 'Patients and staff need a clear scheduling flow that accounts for availability, booking changes, and timely communication.',
+    role: 'Illustrative product and engineering team responsible for service-flow design, interface development, and usability validation planning.',
+    approach: 'Present available times clearly, explain each booking step, and give staff a straightforward way to manage schedule changes.',
+    outcome: 'Illustrative target: make appointment selection and schedule updates easier to understand. This concept has no real client engagement or measured results.',
+  }],
+  ['[Sample] Learning progress workspace', {
+    title: 'Learner Progress Workspace',
+    description: 'An illustrative learning workspace that brings course progress, upcoming assignments, and support actions together in an accessible dashboard.',
+    challenge: 'Learners need to understand what they have completed, what is coming next, and where to find support.',
+    role: 'Illustrative product and engineering team responsible for information architecture, interface design, and implementation planning.',
+    approach: 'Organize learning tasks around clear next steps, show progress in context, and make support resources easy to locate.',
+    outcome: 'Illustrative target: help learners identify their next task and available support. This concept has no real client engagement or measured results.',
+  }],
+  ['[Sample] Delivery tracking experience', {
+    title: 'Delivery Tracking Experience',
+    description: 'An illustrative tracking experience with milestone updates, delivery windows, and clear exception guidance for customers and support teams.',
+    challenge: 'Customers need useful delivery updates and a clear next step when a shipment changes status or encounters an exception.',
+    role: 'Illustrative product and engineering team responsible for journey design, tracking interface, and status communication planning.',
+    approach: 'Make shipment milestones easy to scan, distinguish estimates from confirmed events, and explain how to get help when plans change.',
+    outcome: 'Illustrative target: make delivery status and exception handling easier to follow. This concept has no real client engagement or measured results.',
+  }],
+  ['[Sample] Finance operations workspace', {
+    title: 'Finance Operations Workspace',
+    description: 'An illustrative operations concept for organizing onboarding steps, outstanding documents, and reviewable status changes.',
+    challenge: 'Operations teams need a consistent view of onboarding progress, outstanding information, and the history of key decisions.',
+    role: 'Illustrative product and engineering team responsible for workflow discovery, interface design, and application planning.',
+    approach: 'Group work by status and owner, make outstanding requirements visible, and keep status changes understandable to reviewers.',
+    outcome: 'Illustrative target: make onboarding progress and pending actions easier to review. This concept has no real client engagement or measured results.',
+  }],
+]);
+
 for (const { model, key, entries } of sampleContent) {
   for (const entry of entries) {
-    const insert = { ...entry };
+    const seed = { ...entry, ...professionalCopy.get(entry.title) };
+    if (model === Blog) {
+      seed.title = entry.title.replace(/^\[Sample\]\s*/, '');
+      seed.author = 'Sernite Editorial';
+      seed.content = entry.content.replace(
+        /^This (?:article is illustrative sample content for the Sernite website preview,[^\n]*|is illustrative sample content for the Sernite website preview[^\n]*)\n\n/,
+        '',
+      );
+    }
+    const insert = { ...seed };
     delete insert.isDemo;
     const set = {};
     if (entry.isDemo) set.isDemo = true;
@@ -98,23 +178,53 @@ for (const { model, key, entries } of sampleContent) {
       delete insert.open;
       set.open = false;
     }
+    if (seed.title !== entry.title) {
+      await model.updateOne(
+        { [key]: entry[key], isDemo: true },
+        { $set: { [key]: seed.title } },
+      );
+    }
     const update = { $setOnInsert: insert };
     if (Object.keys(set).length) update.$set = set;
     await model.updateOne(
-      { [key]: entry[key] },
+      { [key]: seed[key] },
       update,
       { upsert: true },
     );
     if (model === Blog && legacySampleBlogBodies.has(entry.title)) {
       await model.updateOne(
-        { title: entry.title, content: legacySampleBlogBodies.get(entry.title) },
-        { $set: { content: entry.content, excerpt: entry.excerpt, isDemo: true } },
+        { title: seed.title, content: legacySampleBlogBodies.get(entry.title) },
+        { $set: { content: seed.content, excerpt: seed.excerpt, author: seed.author, isDemo: true } },
       );
     }
-    if (model === Project && legacySampleProjectDescriptions.has(entry.title)) {
+    if (model === Project) {
+      for (const description of [legacySampleProjectDescriptions.get(entry.title), seededSampleProjectDescriptions.get(entry.title)].filter(Boolean)) {
+        await model.updateOne(
+          { title: seed.title, description, isDemo: true },
+          { $set: { description: seed.description, challenge: seed.challenge, role: seed.role, approach: seed.approach, outcome: seed.outcome } },
+        );
+      }
+    }
+    if (model === Blog) {
+      const existing = await model.findOne({
+        title: seed.title,
+        isDemo: true,
+        content: /^This (?:article is illustrative sample content for the Sernite website preview|is illustrative sample content for the Sernite website preview)/,
+      }).select('content author');
+      if (existing) {
+        const content = existing.content.replace(
+          /^This (?:article is illustrative sample content for the Sernite website preview,[^\n]*|is illustrative sample content for the Sernite website preview[^\n]*)\n\n/,
+          '',
+        );
+        const set = { content };
+        if (existing.author === 'Sernite Editorial (demo)') set.author = seed.author;
+        await model.updateOne({ _id: existing._id }, { $set: set });
+      }
+    }
+    if (model === Career) {
       await model.updateOne(
-        { title: entry.title, description: legacySampleProjectDescriptions.get(entry.title) },
-        { $set: { description: entry.description, isDemo: true } },
+        { title: seed.title, isDemo: true, description: /^Demo listing for preview only;/ },
+        { $set: { description: seed.description, open: false } },
       );
     }
   }

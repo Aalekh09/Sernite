@@ -16,9 +16,9 @@ The frontend is deployed to Vercel, the backend to Render, and persistent applic
 
 ### Public website
 
-- Responsive homepage, service pages, company information, portfolio and project listings.
+- Responsive homepage, service pages, industry-specific pages, company information, portfolio and project listings.
 - Published blog articles, testimonials, FAQs and open career listings.
-- Search and topic filters for services, articles, FAQs and portfolio projects.
+- Sitewide search across services, industries, articles, projects and case-study scenarios, plus topic filters for services, articles, FAQs and portfolio projects.
 - Project-fit guide and a multi-step project brief.
 - Detailed case-study pages for projects with complete editorial fields; illustrative scenarios are clearly identified and do not claim client results.
 - Contact, quote-request and consultation-request forms. Consultation times are preferences and are not confirmed until the team replies.
@@ -129,7 +129,7 @@ npm run seed
 
 It creates or updates the admin account and inserts labeled sample careers, blog posts, projects, testimonials and quote requests. Sample entries are explicitly marked as demos, not real job vacancies, client work, endorsements or leads. The seed does **not** create sample user accounts or career applications. Only run it against the database you intend to seed; never commit `.env` files or share production credentials.
 
-Sample pages and seeded quote requests display an illustrative-content label. Demo careers are hidden from public listings and are not accepting applications; demo inquiries are excluded from the quote-request total. Re-running the seed marks older sample records, closes demo careers, upgrades exact original sample project descriptions, and upgrades only the exact original short sample blog bodies. Edited articles and projects are left alone. The About, team, industries, FAQ, and case-study copy remains maintained in the frontend source.
+Sample pages and seeded quote requests display an illustrative-content label. Demo careers are hidden from public listings and are not accepting applications; demo inquiries are excluded from the quote-request total. Re-running the seed marks older sample records, closes demo careers, and upgrades only recognized seed-generated project descriptions and short legacy blog bodies. For longer seeded articles, it removes the preview-only opening paragraph while preserving the rest of the article. The About, team, industries, FAQ, and case-study copy remains maintained in the frontend source.
 
 ## Email notifications
 

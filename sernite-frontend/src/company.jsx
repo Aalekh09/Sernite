@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, notificationMessage, session } from './auth.js';
 import { isIllustrativeSample } from './contentLabels.js';
+import { services } from './data.js';
+import { industryProfiles } from './industryData.js';
 import { editorialImages, industryImages, pageImages } from './visuals.js';
 
 function useList(path) {
@@ -36,7 +38,7 @@ function useCareers(page, title) {
 
 const Status = ({ state, empty }) => <p role="status">{state.loading ? 'Loading…' : state.error ? 'Couldn’t load. Please refresh.' : !state.items.length ? empty : ''}</p>;
 const Cards = ({ items, className = 'info-grid', images = [] }) => <div className={className}>{items.map(([h, p], i) => <article key={h}>{images.length > 0 && <img src={images[i % images.length]} alt="" loading="lazy" />}<span>{String(i + 1).padStart(2, '0')}</span><h3>{h}</h3><p>{p}</p></article>)}</div>;
-const Page = ({ title, intro, children, eyebrow = 'Sernite company' }) => <><section className="inner-hero company-hero"><div className="company-hero-copy"><p className="eyebrow"><span />{eyebrow}</p><h1>{title}</h1><p>{intro}</p></div><div className="company-hero-visual"><img src={pageImages[title] || editorialImages[0]} alt="" fetchPriority="high" /><span>PEOPLE · PRODUCTS · PROGRESS</span></div></section><section className="content-section">{children}<div className="section-cta"><p>Have a project or partnership in mind?</p><Link className="button" to="/contact">Start a conversation <span>→</span></Link></div></section></>;
+const Page = ({ title, intro, children, eyebrow = 'Sernite company', image }) => <><section className="inner-hero company-hero"><div className="company-hero-copy"><p className="eyebrow"><span />{eyebrow}</p><h1>{title}</h1><p>{intro}</p></div><div className="company-hero-visual"><img src={image || pageImages[title] || editorialImages[0]} alt="" fetchPriority="high" /><span>PEOPLE · PRODUCTS · PROGRESS</span></div></section><section className="content-section">{children}<div className="section-cta"><p>Have a project or partnership in mind?</p><Link className="button" to="/contact">Start a conversation <span>→</span></Link></div></section></>;
 
 export const About = () => (
   <>
@@ -90,18 +92,40 @@ export const About = () => (
 
 export const Industries = () => (
   <Page title="Industries we serve" intro="Each industry has its own workflows and risks. Here is where we can help.">
-    <div className="industry-grid industry-directory">{industryImages.map((industry, index) => <article className={`industry-card industry-card-${index + 1}`} key={industry.title}><img src={industry.image} alt="" loading="lazy" /><span className="industry-shade" /><span className="industry-index">0{index + 1} / SECTOR</span><span className="industry-copy"><small>{industry.line}</small><strong>{industry.title}</strong></span><p className="industry-description">{[
-      'Appointment booking, patient portals and secure records.',
-      'Learning platforms, admissions and fee tracking.',
-      'Online stores, inventory and loyalty programmes.',
-      'Customer onboarding, reporting and audit trails.',
-      'Shipment tracking, route planning and warehouse tools.',
-      'ERP, production planning and quality records.',
-    ][index]}</p></article>)}</div>
+    <div className="industry-grid industry-directory">{industryProfiles.map((industry, index) => <Link className={`industry-card industry-card-${index + 1}`} to={`/industries/${industry.slug}`} key={industry.slug} aria-label={`Explore ${industry.title} capabilities`}><img src={industry.image} alt="" loading="lazy" /><span className="industry-shade" /><span className="industry-index">0{index + 1} / SECTOR</span><span className="industry-copy"><small>{industry.line}</small><strong>{industry.title}</strong></span><p className="industry-description">{industry.cardDescription}</p></Link>)}</div>
   </Page>
 );
 
-const caseStudyScenarios = [
+export function IndustryDetail() {
+  const { slug } = useParams();
+  const industry = industryProfiles.find((profile) => profile.slug === slug);
+  if (!industry) return <Page title="Industry not found" intro="Explore our industry areas or browse the services we offer."><Link className="text-link" to="/industries">Back to industries <span>→</span></Link></Page>;
+
+  const relatedServices = industry.services.map((serviceSlug) => services.find((service) => service.slug === serviceSlug)).filter(Boolean);
+  const scenario = industry.scenarioSlug && caseStudyScenarios.find((item) => item.slug === industry.scenarioSlug);
+
+  return <Page title={industry.title} intro={industry.intro} eyebrow={`Industry focus / ${industry.line}`} image={industry.image}>
+    <div className="industry-detail-layout">
+      <section className="industry-detail-section">
+        <p className="section-kicker">Where teams often start</p>
+        <h2>Workflows worth understanding.</h2>
+        <div className="industry-focus-grid">{industry.focusAreas.map((area, index) => <article key={area}><span>0{index + 1} / FOCUS AREA</span><h3>{area}</h3></article>)}</div>
+      </section>
+      <section className="industry-detail-section">
+        <p className="section-kicker">Plan with context</p>
+        <h2>Questions to consider early.</h2>
+        <ul className="industry-considerations">{industry.considerations.map((item) => <li key={item}>{item}</li>)}</ul>
+      </section>
+      <section className="industry-detail-section">
+        <div className="records-heading"><div><p className="section-kicker">Relevant capabilities</p><h2>Services to explore.</h2></div><Link className="text-link" to="/services">All services <span>→</span></Link></div>
+        <div className="industry-service-grid">{relatedServices.map((service) => <article className="industry-service-card" key={service.slug}><p className="article-meta">Sernite service</p><h3><Link to={`/services/${service.slug}`}>{service.name}</Link></h3><p>{service.problem}</p><Link className="text-link" to={`/quote?service=${encodeURIComponent(service.name)}`}>Discuss this capability <span>→</span></Link></article>)}</div>
+      </section>
+      {scenario && <section className="industry-scenario-card"><p className="sample-content-label">Illustrative scenario · not past client work</p><p className="section-kicker">{scenario.sector}</p><h2>{scenario.title}</h2><p>{scenario.challenge}</p><Link className="text-link" to={`/case-studies/${scenario.slug}`}>Explore the scenario <span>→</span></Link></section>}
+    </div>
+  </Page>;
+}
+
+export const caseStudyScenarios = [
   {
     slug: 'retail-stock-visibility',
     title: 'Retail stock visibility',
@@ -191,7 +215,8 @@ export const Team = () => (
 function Gallery({ title, intro, onlyFeatured }) {
   const state = useList('projects');
   const [category, setCategory] = useState('All');
-  const [search, setSearch] = useState('');
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const items = state.items.filter((p) => !onlyFeatured || p.featured);
   const normalizedSearch = search.trim().toLowerCase();
   const shown = items.filter((project) => (

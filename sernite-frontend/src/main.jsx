@@ -2,9 +2,10 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from './Layout.jsx';
 import { Home, Services, Service, Contact, NotFound, ProjectFitGuide } from './pages.jsx';
-import { About, Industries, Portfolio, CaseStudies, CaseStudyDetail, ProjectCaseStudy, Projects, Team, Careers } from './company.jsx';
+import { About, Industries, IndustryDetail, Portfolio, CaseStudies, CaseStudyDetail, ProjectCaseStudy, Projects, Team, Careers } from './company.jsx';
 import { Blog, BlogDetails, Testimonials, Faq, Quote, Consultation } from './extra.jsx';
 import { Protected, Register, Login, PasswordReset, UserDashboard, AdminDashboard, ContentPreview } from './account.jsx';
+import { Search } from './search.jsx';
 import './styles.css';
 
 createRoot(document.getElementById('root')).render(
@@ -37,8 +38,10 @@ createRoot(document.getElementById('root')).render(
         <Route path="/case-studies/project/:id" element={<ProjectCaseStudy />} />
         <Route path="/case-studies/:slug" element={<CaseStudyDetail />} />
         <Route path="/projects" element={<Projects />} />
+        <Route path="/industries/:slug" element={<IndustryDetail />} />
         <Route path="/team" element={<Team />} />
         <Route path="/careers" element={<Careers />} />
+        <Route path="/search" element={<Search />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
